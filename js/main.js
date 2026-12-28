@@ -13,8 +13,8 @@
   const heroCell = () => (innerWidth < 600 ? 22 : innerWidth < 1400 ? 28 : 32);
   const baseCell = () => Math.max(12, Math.round(innerWidth / 110));
 
-  // Thesis: a price surfaces from the noise, climbs from left to right, and sinks back. Every run is a new random market.
-  const STEPS = 60, WAIT = 0.6, DRAW = 5.5, HOLD = 1.2, RUN = WAIT + DRAW + HOLD + 1.4;
+  // Thesis: a price surfaces from the noise, climbs from left to right, blinks three times once complete, and sinks back. Every run is a new random market.
+  const STEPS = 60, WAIT = 0.6, DRAW = 5.5, REST = 0.4, BLINKS = 3, FLASH = 0.5, RUN = WAIT + DRAW + REST + BLINKS * FLASH + 0.8; // the noise starts to rise under the last blink, so it follows at once
   const newMarket = () => {
     const swing = 0.018 + Math.random() * 0.02, walk = [0];
     for (let i = 1; i <= STEPS; i++) walk.push(walk[i - 1] + (Math.random() + Math.random() + Math.random() - 1.5) * 2 * swing);
@@ -26,7 +26,9 @@
     const n = f.cols - 1, col = x + f.halfX, height = f.rows - 1 - (y + f.halfY), t = market.t;
     const head = clamp((t - WAIT) / DRAW) * n;
     const price = Math.round(market.price[Math.round((clamp(col, 0, n) / n) * STEPS)] * (f.rows - 1));
-    const chart = col <= head && height <= price ? 1 : -1; // solid and still below the price, empty above it
+    const since = t - WAIT - DRAW - REST; // each blink: half the time off, half on. Keep FLASH above 0.34, faster flashing can trigger seizures
+    const off = since >= 0 && since < BLINKS * FLASH && since % FLASH < FLASH / 2;
+    const chart = !off && col <= head && height <= price ? 1 : -1; // solid and still below the price, empty above it
     const clear = smooth(clamp(Math.min(t / 1.8, (RUN - t) / 1.4))); // the same rise and fall as the eye
     return noise(x / 2.2 + 60, y / 2.2 + 60, f.time) * (1 - clear * 0.8) + chart * clear * 0.32;
   };
