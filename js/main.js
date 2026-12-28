@@ -285,7 +285,7 @@
     location.reload();
   });
   const button = $("#pause");
-  const setPaused = v => { paused = v; button.innerHTML = (v ? "Play" : "Pause") + " <span>animation</span>"; };
+  const setPaused = v => { paused = v; button.classList.toggle("is-paused", v); button.title = v ? "Play animation" : "Pause animation"; button.setAttribute("aria-label", button.title); };
   button.addEventListener("click", () => setPaused(!paused));
   for (const f of [fields.hero, fields.projects]) f.canvas.addEventListener("click", e => { const r = f.canvas.getBoundingClientRect(); f.wave(e.clientX - r.left, e.clientY - r.top); });
   // Madrid time with seconds. The offset follows summer time by itself: GMT+1 in winter, GMT+2 in summer.
