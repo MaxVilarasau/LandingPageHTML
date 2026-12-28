@@ -37,7 +37,6 @@ canvas { display: block; width: 100%; }
 .bar nav { display: flex; }
 .bar a, .bar button { display: grid; place-content: center; padding: 0 16px; font: 600 15px/1.15 Sora, sans-serif; text-decoration: none; }
 .bar button { width: calc(20px + 2 * var(--pad)); min-width: 52px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
-.bar #home { padding-left: var(--pad); } /* the selected box touches the left edge, and the word lines up with the page below */
 .bar svg { display: block; }
 .i-play, .is-paused .i-pause { display: none; }
 .is-paused .i-play { display: inline; }
