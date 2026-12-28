@@ -182,13 +182,14 @@
   document.fonts.load('500 20px "JetBrains Mono"', SIGN).then(() => all.forEach(f => f.layout(true)), () => {});
 
   /* ---------- letters that flicker through the sign in both colourings ---------- */
+  const NAMES = "h1, .foot__name"; // the two names already carry their own text for screen readers
   const split = el => {
     const size = parseFloat(getComputedStyle(el).fontSize), text = el.textContent;
     el.textContent = "";
     const wrap = document.createElement("span"); wrap.setAttribute("aria-hidden", "true"); el.append(wrap);
     const chars = [...text].map(c => { const s = document.createElement("span"); s.className = "ch"; s.textContent = s.dataset.c = c; wrap.append(s); return s; });
     chars.map(s => s.getBoundingClientRect().width / size).forEach((w, i) => (chars[i].style.width = w + "em")); // keeps the line still while the sign passes through
-    if (!el.closest("h1")) { const sr = document.createElement("span"); sr.className = "sr"; sr.textContent = text; el.prepend(sr); } // screen readers get the plain word
+    if (!el.closest(NAMES)) { const sr = document.createElement("span"); sr.className = "sr"; sr.textContent = text; el.prepend(sr); } // screen readers get the plain word
     return chars;
   };
   const flicker = (chars, length = 0.6, delay = 0.04) => {
@@ -205,8 +206,8 @@
   };
   const letters = new Map();
   const seenOnce = new IntersectionObserver(list => list.forEach(e => { if (e.isIntersecting) { seenOnce.unobserve(e.target); flicker(letters.get(e.target)); } }), { threshold: 0.4 });
-  const splitAll = () => $$("[data-signs]").forEach(el => { letters.set(el, split(el)); if (!el.closest("h1")) seenOnce.observe(el); });
-  const nameLetters = () => $$("h1 [data-signs]").flatMap(el => letters.get(el) || []);
+  const splitAll = () => $$("[data-signs]").forEach(el => { letters.set(el, split(el)); if (!el.closest(NAMES)) seenOnce.observe(el); });
+  const nameLetters = (where = "h1") => $$(where + " [data-signs]").flatMap(el => letters.get(el) || []);
 
   $$("[data-words]").forEach(p => [...p.childNodes].forEach(node => {
     if (node.nodeType !== 3) return node.classList.add("w"); // links stay links
@@ -302,7 +303,13 @@
   const madrid = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Madrid", timeZoneName: "shortOffset" });
   const tell = () => { $("#clock").textContent = madrid.format(new Date()); setTimeout(tell, 1000 - (Date.now() % 1000)); };
   tell();
-  setInterval(() => { if (!document.hidden && heroP < 0.3) flicker(nameLetters(), 0.35, 0.03); }, 7000);
+  // Both names glitch when they appear and every few seconds while they are on screen.
+  let footSeen = false;
+  setInterval(() => {
+    if (document.hidden) return;
+    if (heroP < 0.3) flicker(nameLetters(), 0.35, 0.03);
+    if (footSeen) flicker(nameLetters(".foot__name"), 0.35, 0.03);
+  }, 7000);
 
   /* ---------- one loop for everything ---------- */
   let last = performance.now();
@@ -321,6 +328,7 @@
   setPaused(paused);
   const begin = () => {
     splitAll(); measure();
+    new IntersectionObserver(([e]) => { footSeen = e.isIntersecting; if (footSeen) flicker(nameLetters(".foot__name"), 0.8); }, { threshold: 0.6 }).observe($(".foot__name"));
     addEventListener("resize", measure);
     new ResizeObserver(() => { lastY = -1; }).observe(document.body);
     if (location.hash.length > 1) $(location.hash)?.scrollIntoView();
