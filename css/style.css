@@ -81,10 +81,9 @@ time { font-variant-numeric: tabular-nums; }
 .paper h3 { margin: 8px 0 10px; font-size: clamp(1.3rem, 2.2vw, 2.1rem); line-height: 1.12; letter-spacing: -.035em; }
 .paper p { max-width: 38rem; }
 .paper .btn { margin-top: 14px; }
-.paper figure { position: absolute; right: var(--pad); bottom: var(--pad); width: min(43vw, 100vh - var(--nav) - 2 * var(--pad) - 40px); clip-path: inset(0 0 100% 0); transition: clip-path .8s cubic-bezier(.7, 0, .2, 1); }
+.paper figure { position: absolute; right: var(--pad); bottom: var(--pad); width: min(43vw, 100vh - var(--nav) - 2 * var(--pad)); clip-path: inset(0 0 100% 0); transition: clip-path .8s cubic-bezier(.7, 0, .2, 1); }
 .paper.is-on figure { clip-path: inset(0); }
 .paper canvas { aspect-ratio: 1; box-shadow: inset 0 0 0 2px var(--fg); }
-figcaption { padding-top: 10px; font-size: 14px; }
 
 /* Resume */
 .track { display: flex; width: max-content; height: 100%; will-change: transform; }
@@ -101,6 +100,7 @@ dd { font-size: 15.5px; line-height: 1.5; max-width: 34rem; }
 footer { --bg: #ffffff; --fg: #283237; background: var(--bg); color: var(--fg); } /* always white, so it stands apart from the resume */
 .foot { padding: calc(var(--pad) * 1.6) var(--pad); display: grid; justify-items: center; gap: 14px; text-align: center; }
 .foot__name { font-weight: 800; font-size: clamp(1.8rem, 5vw, 4rem); letter-spacing: -.05em; line-height: 1.1; }
+.foot__name [data-signs] { display: inline-block; white-space: nowrap; }
 .foot p:nth-child(2) { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 26px; }
 .foot p:nth-child(2) a { padding: 10px 0; font-weight: 600; }
 blockquote { margin: 8px 0 0; font-style: italic; }
