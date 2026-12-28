@@ -264,8 +264,10 @@
   const setPaused = v => { paused = v; button.textContent = v ? "Play" : "Pause"; button.setAttribute("aria-label", v ? "Play animations" : "Pause animations"); };
   button.addEventListener("click", () => setPaused(!paused));
   for (const f of [fields.hero, fields.projects]) f.canvas.addEventListener("click", e => { const r = f.canvas.getBoundingClientRect(); f.wave(e.clientX - r.left, e.clientY - r.top); });
-  const tell = () => ($("#clock").textContent = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }).format(new Date()));
-  tell(); setInterval(tell, 10000);
+  // Madrid time with seconds. The offset follows summer time by itself: GMT+1 in winter, GMT+2 in summer.
+  const madrid = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Madrid", timeZoneName: "shortOffset" });
+  const tell = () => { $("#clock").textContent = madrid.format(new Date()); setTimeout(tell, 1000 - (Date.now() % 1000)); };
+  tell();
   setInterval(() => { if (!document.hidden && heroP < 0.3) flicker(nameLetters(), 0.35, 0.03); }, 7000);
 
   /* ---------- one loop for everything ---------- */
