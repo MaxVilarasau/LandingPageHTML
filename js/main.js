@@ -35,7 +35,8 @@
   const CYCLE = 26;
   const LOOKS = [[-5, 0], [5, 0], [0, -3], [0, 3], [-4, -2], [4, -2], [-4, 2], [4, 2]]; // in cells: left, right, up, down and the corners
   const between = (a, b) => a + Math.random() * (b - a);
-  const newEye = () => ({ x: 0, y: 0, from: [0, 0], to: [0, 0], move: 1, pace: 0.2, shut: 9, rest: between(0.4, 1.2), again: false });
+  const BLINK = 0.33; // chance of a blink each time it chooses; otherwise it glances
+  const newEye = () => ({ x: 0, y: 0, from: [0, 0], to: [0, 0], move: 1, pace: 0.2, shut: 9, rest: between(0.4, 1.2) });
   let eye = newEye();
   const lookAt = to => {
     eye.from = [eye.x, eye.y]; eye.to = to; eye.move = 0;
@@ -48,10 +49,9 @@
     if (away) {
       if (eye.rest < 0 || leaving) { lookAt([0, 0]); eye.rest = between(2.4, 4.6); }
     } else if (eye.rest < 0 && s > 2.4 && !leaving) {
-      if (eye.again || Math.random() < 0.6) {
+      if (Math.random() < BLINK) {
         eye.shut = 0;
-        eye.again = !eye.again && Math.random() < 0.15; // now and then, twice in a row
-        eye.rest = eye.again ? 0.55 : between(1.8, 4);
+        eye.rest = between(1.8, 4);
       } else {
         lookAt(LOOKS[(Math.random() * LOOKS.length) | 0]);
         eye.rest = between(0.9, 1.9);
