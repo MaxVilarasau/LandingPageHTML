@@ -35,7 +35,7 @@
 
   // Paper: an eye rises out of the noise, looks around, blinks, and sinks back.
   const CYCLE = 26;
-  const LOOKS = [[-5, 0], [5, 0], [0, -3], [0, 3], [-4, -2], [4, -2], [-4, 2], [4, 2]]; // in cells: left, right, up, down and the corners
+  const LOOKS = [[-4, -2], [4, -2], [-4, 2], [4, 2]]; // in cells: only the four corners
   const between = (a, b) => a + Math.random() * (b - a);
   const BLINK = 0.33; // chance of a blink each time it chooses; otherwise it glances
   const newEye = () => ({ x: 0, y: 0, from: [0, 0], to: [0, 0], move: 1, pace: 0.2, shut: 9, rest: between(0.4, 1.2) });
