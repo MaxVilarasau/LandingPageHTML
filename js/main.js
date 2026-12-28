@@ -38,14 +38,14 @@
   const newEye = () => ({ x: 0, y: 0, from: [0, 0], to: [0, 0], move: 1, pace: 0.2, rest: between(1, 2), shut: 9, blink: between(2.6, 3.6) });
   let eye = newEye();
   const animateEye = (dt, s) => {
-    // Eyes jump and then rest. They come back to the centre about half of the time.
+    // Mostly it looks straight ahead, with a quick glance around now and then.
     eye.rest -= dt;
     const away = eye.to[0] || eye.to[1], leaving = s > CYCLE - 2.8;
     if ((eye.rest < 0 && s > 2.6 && !leaving) || (leaving && away)) {
-      const next = leaving || (away && Math.random() < 0.65) ? [0, 0] : LOOKS.filter(l => l[0] !== eye.to[0] || l[1] !== eye.to[1])[(Math.random() * (away ? 7 : 8)) | 0];
+      const next = leaving || (away && Math.random() < 0.85) ? [0, 0] : LOOKS.filter(l => l[0] !== eye.to[0] || l[1] !== eye.to[1])[(Math.random() * (away ? 7 : 8)) | 0];
       eye.from = [eye.x, eye.y]; eye.to = next; eye.move = 0;
       eye.pace = 0.13 + Math.hypot(next[0] - eye.x, next[1] - eye.y) * 0.014; // longer looks take a little longer
-      eye.rest = next[0] || next[1] ? between(1.3, 2.8) : between(2.6, 5.2);
+      eye.rest = next[0] || next[1] ? between(0.9, 1.9) : between(4.5, 8.5);
       if (Math.random() < 0.22 && eye.shut > 1.5) eye.shut = 0; // people often blink as they look away
     }
     eye.move = Math.min(1, eye.move + dt / eye.pace);
@@ -58,14 +58,14 @@
   const openness = t => (t < 0.14 ? 1 - smooth(t / 0.14) : t < 0.22 ? 0 : t < 0.46 ? smooth((t - 0.22) / 0.24) : 1);
   const viewing = (f, x, y) => {
     const s = (f.time / 0.6) % CYCLE, u = x / f.cols, v = y / f.rows, cell = 1 / f.rows;
-    const r = Math.hypot((x - Math.round(eye.x)) / f.cols, (y - Math.round(eye.y)) / f.rows); // from the middle of the iris
+    const r = Math.hypot(x - Math.round(eye.x), y - Math.round(eye.y)); // cells from the middle of the iris, so its shape never depends on the window
     const lid = 0.25 - u * u * 1.15;
     // The upper lid drops to meet the lower one, leaving a thin curve when shut. It also follows the eye down.
     const open = openness(eye.shut) * (1 - Math.max(0, eye.y) * 0.05);
     const top = lid - Math.max(1.6 * cell, 2 * lid * open);
     const inside = lid > 0 && v < lid && v > top;
     const lash = inside && (v <= top + 1.2 * cell || v >= lid - 1.1 * cell); // keeps the outline whole when the iris reaches the edge
-    const dark = inside && (lash || r < 0.07 || r >= 0.155);
+    const dark = inside && (lash || r < 2.3 || r >= 5.11);
     const clear = smooth(clamp(Math.min(s / 1.8, (CYCLE - s) / 1.4)));
     return noise(x / 2.2 + 90, y / 2.2 + 90, f.time) * (1 - clear * 0.8) + (dark ? 1 : -1) * clear * 0.32;
   };
@@ -215,8 +215,8 @@
   $$('a[href^="#"]').forEach(a => a.addEventListener("click", e => {
     const target = $(a.getAttribute("href"));
     e.preventDefault();
-    go(target.id === "top" ? 0 : target.getBoundingClientRect().top + scrollY);
-    history.replaceState(null, "", target.id === "top" ? location.pathname : a.getAttribute("href"));
+    go(target.getBoundingClientRect().top + scrollY - $(".bar").offsetHeight);
+    history.replaceState(null, "", a.getAttribute("href"));
     target.tabIndex = -1; target.style.outline = "none"; target.focus({ preventScroll: true });
   }));
 
@@ -224,11 +224,12 @@
   const hero = $(".hero"), projects = $(".projects"), research = $(".research"), resume = $(".resume"), track = $(".track");
   let intro = calm ? 1 : 0, heroP = 0, lastY = -1, shownPaper = 0;
 
-  // How far a pinned section has been scrolled, 0 to 1.
-  const through = el => { const r = el.getBoundingClientRect(); return clamp(-r.top / Math.max(1, r.height - innerHeight)); };
+  // How far a pinned section has been scrolled, 0 to 1. Scenes start below the menu.
+  const bar = $(".bar"), view = () => innerHeight - bar.offsetHeight;
+  const through = el => { const r = el.getBoundingClientRect(); return clamp((bar.offsetHeight - r.top) / Math.max(1, r.height - view())); };
   const overflow = () => track.scrollWidth - innerWidth;
   const measure = () => {
-    resume.style.height = flat.matches ? "" : innerHeight + Math.max(0, overflow()) + "px";
+    resume.style.height = flat.matches ? "" : view() + Math.max(0, overflow()) + "px";
     sizeFields();
     lastY = -1;
   };
@@ -239,9 +240,13 @@
     fields.hero.cell = cell;
     fields.hero.layout();
   };
+  const places = [["#home", ".hero"], ['[href="#about"]', ".about"], ['[href="#projects"]', ".projects"], ['[href="#research"]', ".research"], ['[href="#cv"]', ".resume"]].map(([l, s]) => [$(".bar " + l), $(s)]);
   const onScroll = () => {
     if (scrollY === lastY) return;
     lastY = scrollY;
+
+    const here = places.filter(([, s]) => s.getBoundingClientRect().top < innerHeight * 0.5).pop();
+    places.forEach(p => (p === here ? p[0].setAttribute("aria-current", "true") : p[0].removeAttribute("aria-current")));
 
     const tone = toned.filter(s => s.getBoundingClientRect().top < innerHeight * 0.5).pop()?.dataset.tone || "dark";
     if (root.dataset.tone !== tone) { root.dataset.tone = tone; $('meta[name="theme-color"]').content = tone === "dark" ? "#283237" : "#ffffff"; }
@@ -268,18 +273,19 @@
     if (flat.matches || e.target === resume) return;
     $(".resume .pin").scrollLeft = 0;
     const x = e.target.closest(".panel").offsetLeft;
-    scrollTo(0, resume.offsetTop + Math.min(x, overflow()));
+    scrollTo(0, resume.offsetTop - bar.offsetHeight + Math.min(x, overflow()));
   });
 
-  /* ---------- refresh, pause, wave, clock ---------- */
-  $("#refresh").addEventListener("click", () => {
+  /* ---------- home, pause, wave, clock ---------- */
+  $("#home").addEventListener("click", e => {
+    e.preventDefault();
     history.scrollRestoration = "manual"; // reload from the top
     history.replaceState(null, "", location.pathname);
     scrollTo(0, 0);
     location.reload();
   });
   const button = $("#pause");
-  const setPaused = v => { paused = v; button.textContent = v ? "Play" : "Pause"; button.setAttribute("aria-label", v ? "Play animations" : "Pause animations"); };
+  const setPaused = v => { paused = v; button.innerHTML = (v ? "Play" : "Pause") + " <span>animation</span>"; };
   button.addEventListener("click", () => setPaused(!paused));
   for (const f of [fields.hero, fields.projects]) f.canvas.addEventListener("click", e => { const r = f.canvas.getBoundingClientRect(); f.wave(e.clientX - r.left, e.clientY - r.top); });
   // Madrid time with seconds. The offset follows summer time by itself: GMT+1 in winter, GMT+2 in summer.
