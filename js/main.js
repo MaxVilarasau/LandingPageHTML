@@ -1,0 +1,295 @@
+(() => {
+  const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const smooth = t => t * t * (3 - 2 * t);
+  const SIGN = "†";
+  const root = document.documentElement;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const flat = matchMedia("(max-width: 900px), (max-height: 660px)"); // must match style.css
+  const noise = Field.noise;
+  let paused = calm;
+
+  /* ---------- fields ---------- */
+  const heroCell = () => (innerWidth < 600 ? 22 : innerWidth < 1400 ? 28 : 32);
+  const baseCell = () => Math.max(12, Math.round(innerWidth / 110));
+
+  // Thesis: a price surfaces from the noise, climbs from left to right, and sinks back. Every run is a new random market.
+  const STEPS = 60, WAIT = 0.6, DRAW = 5.5, HOLD = 3.5, RUN = WAIT + DRAW + HOLD + 1.4;
+  const newMarket = () => {
+    const swing = 0.018 + Math.random() * 0.02, walk = [0];
+    for (let i = 1; i <= STEPS; i++) walk.push(walk[i - 1] + (Math.random() + Math.random() + Math.random() - 1.5) * 2 * swing);
+    // Pin both ends, so the path wanders freely but always finishes high.
+    return walk.map((w, i) => clamp(0.13 + 0.71 * (i / STEPS) + w - (walk[STEPS] * i) / STEPS, 0.06, 0.93));
+  };
+  const market = { price: newMarket(), t: calm ? WAIT + DRAW : 0 };
+  const thesis = (f, x, y) => {
+    const n = f.cols - 1, col = x + f.halfX, height = f.rows - 1 - (y + f.halfY), t = market.t;
+    const head = clamp((t - WAIT) / DRAW) * n;
+    const price = Math.round(market.price[Math.round((clamp(col, 0, n) / n) * STEPS)] * (f.rows - 1));
+    const chart = col <= head && height <= price ? 1 : -1; // solid and still below the price, empty above it
+    const clear = smooth(clamp(Math.min(t / 1.8, (RUN - t) / 1.4))); // the same rise and fall as the eye
+    return noise(x / 2.2 + 60, y / 2.2 + 60, f.time) * (1 - clear * 0.8) + chart * clear * 0.32;
+  };
+
+  // Paper: an eye rises out of the noise, blinks a few times, and sinks back.
+  const CYCLE = 13, BLINKS = [3, 5.6, 6.1, 9];
+  const openness = s => {
+    for (const b of BLINKS) {
+      const t = s - b;
+      if (t >= 0 && t < 0.46) return t < 0.14 ? 1 - smooth(t / 0.14) : t < 0.22 ? 0 : smooth((t - 0.22) / 0.24);
+    }
+    return 1;
+  };
+  const viewing = (f, x, y) => {
+    const s = (f.time / 0.6) % CYCLE, u = x / f.cols, v = y / f.rows, r = Math.hypot(u, v), cell = 1 / f.rows;
+    const lid = 0.25 - u * u * 1.15;
+    // The upper lid drops to meet the lower one, leaving a thin curve when shut.
+    const top = lid - Math.max(1.6 * cell, 2 * lid * openness(s));
+    const inside = lid > 0 && v < lid && v > top;
+    const lash = lid > 0 && v <= top + 1.2 * cell && v > top; // keeps an edge on the lid as it crosses the iris
+    const eye = !inside ? -1 : lash || r < 0.07 ? 1 : r < 0.155 ? -1 : 1;
+    const clear = smooth(clamp(Math.min(s / 1.8, (CYCLE - s) / 1.4)));
+    return noise(x / 2.2 + 90, y / 2.2 + 90, f.time) * (1 - clear * 0.8) + eye * clear * 0.32;
+  };
+
+  // Resume: one picture per panel, drawn cell by cell. "#" is a dark cell.
+  const PICTURES = {
+    briefcase: `
+.......#######.......
+......#########......
+......##.....##......
+......##.....##......
+.###################.
+#####################
+#####################
+#####################
+#####################
+########.....########
+.........###.........
+########.###.########
+########.....########
+#####################
+#####################
+#####################
+.###################.`,
+    cap: `
+..........#..........
+.......#######.......
+....#############....
+.###################.
+#####################
+.###################.
+....#############..#.
+.......#######.....#.
+....##....#....##..#.
+....####.....####..#.
+....#############..#.
+....#############..#.
+....#############.###
+.....###########..###
+.......#######....###
+..................#.#`,
+    trophy: `
+....#############....
+.#########.#########.
+##..#####..######..##
+##..######.######..##
+##..######.######..##
+.##.######.######.##.
+.###.####...####.###.
+..###.#########.###..
+......#########......
+.......#######.......
+........#####........
+.........###.........
+.........###.........
+.........###.........
+.......#######.......
+......#########......
+.....###########.....
+.....###########.....`,
+  };
+  const picture = (name, blob) => {
+    const rows = PICTURES[name].trim().split("\n"), h = rows.length, w = rows[0].length;
+    const dark = (x, y) => rows[y]?.[x] === "#";
+    const near = (x, y) => { for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (Math.abs(i) + Math.abs(j) < 4 && dark(x + i, y + j)) return true; return false; };
+    // 1 is the picture, -1 is the clear edge around it, 0 is open field.
+    const map = Array.from({ length: h + 4 }, (_, y) => Array.from({ length: w + 4 }, (_, x) => (dark(x - 2, y - 2) ? 1 : near(x - 2, y - 2) ? -1 : 0)));
+    return (f, x, y) => {
+      const at = map[y + (h >> 1) + 2]?.[x + (w >> 1) + 2] ?? 0;
+      const n = noise(x / blob + 40, y / blob + 40, f.time);
+      if (!at) { // the field thins out near the picture
+        const away = Math.max(Math.abs(x) - w / 2, Math.abs(y) - h / 2, 0);
+        return n - 0.04 - 0.45 * Math.max(0, 1 - away / 5);
+      }
+      const glint = at > 0 && Math.abs(x + y * 0.6 - (((f.time * 26) % 130) - 26)) < 0.9; // a thin shine crosses now and then
+      const clear = calm ? 1 : smooth(clamp((((f.time - f.since + 256) % 256) - 0.1) / 0.8)); // surfaces when its panel arrives
+      return n * (1 - clear) + (glint ? -1 : at) * clear * 0.4;
+    };
+  };
+
+  const setup = {
+    hero: { cell: calm ? heroCell() : 150, blob: 5.5 },
+    projects: { cell: baseCell(), blob: 4.4, speed: 0.35, time: 40 },
+    thesis: { sample: thesis, time: 10 },
+    viewing: { sample: viewing, time: calm ? 1.5 : 0 },
+    fine: { sample: picture("briefcase", 1.4), time: 0 },
+    mid: { sample: picture("cap", 3.4), time: 40 },
+    wide: { sample: picture("trophy", 5), time: 80 },
+  };
+  const fields = {};
+  const all = $$("[data-field]").map(canvas => {
+    const name = canvas.dataset.field, field = (fields[name] = new Field(canvas, { since: 0, ...setup[name] }));
+    field.seen = false;
+    return field;
+  });
+  const watcher = new IntersectionObserver(list => list.forEach(e => { const f = all.find(f => f.canvas === e.target); if (e.isIntersecting && !f.seen) f.since = f.time; f.seen = e.isIntersecting; }));
+  all.forEach(f => watcher.observe(f.canvas));
+
+  const setCell = (f, cell) => { f.cell = cell; f.layout(); };
+  const sizeFields = () => {
+    for (const n of ["thesis", "viewing"]) setCell(fields[n], fields[n].canvas.clientWidth / 30);
+    for (const n of ["fine", "mid", "wide"]) setCell(fields[n], flat.matches ? 11 : fields[n].canvas.clientWidth / 26);
+  };
+  document.fonts.load('500 20px "JetBrains Mono"', SIGN).then(() => all.forEach(f => f.layout(true)), () => {});
+
+  /* ---------- letters that flicker through the sign in both colourings ---------- */
+  const split = el => {
+    const size = parseFloat(getComputedStyle(el).fontSize), text = el.textContent;
+    el.textContent = "";
+    const wrap = document.createElement("span"); wrap.setAttribute("aria-hidden", "true"); el.append(wrap);
+    const chars = [...text].map(c => { const s = document.createElement("span"); s.className = "ch"; s.textContent = s.dataset.c = c; wrap.append(s); return s; });
+    chars.map(s => s.getBoundingClientRect().width / size).forEach((w, i) => (chars[i].style.width = w + "em")); // keeps the line still while the sign passes through
+    if (!el.closest("h1")) { const sr = document.createElement("span"); sr.className = "sr"; sr.textContent = text; el.prepend(sr); } // screen readers get the plain word
+    return chars;
+  };
+  const flicker = (chars, length = 0.6, delay = 0.04) => {
+    if (calm || paused || !chars) return;
+    chars.forEach((s, i) => {
+      clearInterval(s.timer);
+      const end = performance.now() + (length + i * delay) * 1000;
+      const step = () => {
+        if (performance.now() > end) { clearInterval(s.timer); s.textContent = s.dataset.c; s.classList.remove("inv"); } else { s.textContent = SIGN; s.classList.toggle("inv", Math.random() < 0.5); }
+      };
+      s.timer = setInterval(step, 110);
+      step();
+    });
+  };
+  const letters = new Map();
+  const seenOnce = new IntersectionObserver(list => list.forEach(e => { if (e.isIntersecting) { seenOnce.unobserve(e.target); flicker(letters.get(e.target)); } }), { threshold: 0.4 });
+  const splitAll = () => $$("[data-signs]").forEach(el => { letters.set(el, split(el)); if (!el.closest("h1")) seenOnce.observe(el); });
+  const nameLetters = () => $$("h1 [data-signs]").flatMap(el => letters.get(el) || []);
+
+  $$("[data-words]").forEach(p => [...p.childNodes].forEach(node => {
+    if (node.nodeType !== 3) return node.classList.add("w"); // links stay links
+    node.replaceWith(...node.data.split(/(\s+)/).filter(Boolean).map(t => {
+      if (!t.trim()) return " ";
+      const s = document.createElement("span");
+      s.className = "w"; s.textContent = t;
+      return s;
+    }));
+  }));
+  const words = calm ? [] : $$(".w");
+
+  /* ---------- scrolling ---------- */
+  const lenis = calm || !window.Lenis ? null : new Lenis({ lerp: 0.09 });
+  const go = y => (lenis ? lenis.scrollTo(y, { duration: 1.4 }) : scrollTo(0, y));
+  $$('a[href^="#"]').forEach(a => a.addEventListener("click", e => {
+    const target = $(a.getAttribute("href"));
+    e.preventDefault();
+    go(target.id === "top" ? 0 : target.getBoundingClientRect().top + scrollY);
+    history.replaceState(null, "", target.id === "top" ? location.pathname : a.getAttribute("href"));
+    target.tabIndex = -1; target.style.outline = "none"; target.focus({ preventScroll: true });
+  }));
+
+  const toned = $$("[data-tone]"), lines = $$(".line"), papers = $$(".paper");
+  const hero = $(".hero"), projects = $(".projects"), research = $(".research"), resume = $(".resume"), track = $(".track");
+  let intro = calm ? 1 : 0, heroP = 0, lastY = -1, shownPaper = 0;
+
+  // How far a pinned section has been scrolled, 0 to 1.
+  const through = el => { const r = el.getBoundingClientRect(); return clamp(-r.top / Math.max(1, r.height - innerHeight)); };
+  const overflow = () => track.scrollWidth - innerWidth;
+  const measure = () => {
+    resume.style.height = flat.matches ? "" : innerHeight + Math.max(0, overflow()) + "px";
+    sizeFields();
+    lastY = -1;
+  };
+  const heroSize = () => {
+    const from = 150, to = heroCell(), k = 1 - (1 - intro) ** 4;
+    const cell = (from + (to - from) * k) * (1 + heroP * 3.2);
+    fields.hero.blob = Math.max(0.4, (5.5 * to) / cell); // the noise stays put while cells grow, so the picture gets coarser
+    fields.hero.cell = cell;
+    fields.hero.layout();
+  };
+  const onScroll = () => {
+    if (scrollY === lastY) return;
+    lastY = scrollY;
+
+    const tone = toned.filter(s => s.getBoundingClientRect().top < innerHeight * 0.5).pop()?.dataset.tone || "dark";
+    if (root.dataset.tone !== tone) { root.dataset.tone = tone; $('meta[name="theme-color"]').content = tone === "dark" ? "#283237" : "#ffffff"; }
+
+    heroP = through(hero);
+    heroSize();
+    if (!calm) [-14, 8, -22].forEach((d, i) => (lines[i].style.transform = `translateX(${d * heroP}%)`));
+
+    const c = through(projects);
+    setCell(fields.projects, baseCell() + c * c * (innerWidth < 700 ? 34 : 54));
+
+    if (!flat.matches) {
+      const r = through(research) * 2;
+      const active = r < 1 ? 0 : 1;
+      if (active !== shownPaper && !calm && !paused) { if (active) fields.viewing.time = 0; else market.t = 0; } // each scene starts from its beginning
+      shownPaper = active;
+      papers.forEach((el, i) => { el.classList.toggle("is-on", i === active); el.style.setProperty("--p", clamp(r - i)); });
+      track.style.transform = `translateX(${-through(resume) * overflow()}px)`;
+    }
+    for (const w of words) w.classList.toggle("dim", w.getBoundingClientRect().top > innerHeight * 0.78);
+  };
+  // Tabbing to something off screen in a pinned scene scrolls to where it shows.
+  resume.addEventListener("focusin", e => {
+    if (flat.matches || e.target === resume) return;
+    $(".resume .pin").scrollLeft = 0;
+    const x = e.target.closest(".panel").offsetLeft;
+    scrollTo(0, resume.offsetTop + Math.min(x, overflow()));
+  });
+
+  /* ---------- refresh, pause, wave, clock ---------- */
+  $("#refresh").addEventListener("click", () => {
+    history.scrollRestoration = "manual"; // reload from the top
+    history.replaceState(null, "", location.pathname);
+    scrollTo(0, 0);
+    location.reload();
+  });
+  const button = $("#pause");
+  const setPaused = v => { paused = v; button.textContent = v ? "Play" : "Pause"; button.setAttribute("aria-label", v ? "Play animations" : "Pause animations"); };
+  button.addEventListener("click", () => setPaused(!paused));
+  for (const f of [fields.hero, fields.projects]) f.canvas.addEventListener("click", e => { const r = f.canvas.getBoundingClientRect(); f.wave(e.clientX - r.left, e.clientY - r.top); });
+  const tell = () => ($("#clock").textContent = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }).format(new Date()));
+  tell(); setInterval(tell, 10000);
+  setInterval(() => { if (!document.hidden && heroP < 0.3) flicker(nameLetters(), 0.35, 0.03); }, 7000);
+
+  /* ---------- one loop for everything ---------- */
+  let last = performance.now();
+  const frame = now => {
+    requestAnimationFrame(frame);
+    const dt = clamp((now - last) / 1000, 0, 0.05);
+    last = now;
+    lenis?.raf(now);
+    if (intro < 1) { intro = Math.min(1, intro + dt / 1.8); heroSize(); }
+    onScroll();
+    if (!paused && fields.thesis.seen && (market.t += dt) > RUN) Object.assign(market, { price: newMarket(), t: 0 });
+    for (const f of all) if (f.seen) f.draw(dt, paused);
+  };
+
+  setPaused(paused);
+  const begin = () => {
+    splitAll(); measure();
+    addEventListener("resize", measure);
+    new ResizeObserver(() => { lastY = -1; }).observe(document.body);
+    if (location.hash.length > 1) $(location.hash)?.scrollIntoView();
+    flicker(nameLetters(), 0.8);
+    last = performance.now();
+    requestAnimationFrame(frame);
+  };
+  Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]).then(begin);
+})();
