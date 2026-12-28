@@ -35,25 +35,33 @@
   const CYCLE = 26;
   const LOOKS = [[-5, 0], [5, 0], [0, -3], [0, 3], [-4, -2], [4, -2], [-4, 2], [4, 2]]; // in cells: left, right, up, down and the corners
   const between = (a, b) => a + Math.random() * (b - a);
-  const newEye = () => ({ x: 0, y: 0, from: [0, 0], to: [0, 0], move: 1, pace: 0.2, rest: between(1, 2), shut: 9, blink: between(2.6, 3.6) });
+  const newEye = () => ({ x: 0, y: 0, from: [0, 0], to: [0, 0], move: 1, pace: 0.2, shut: 9, rest: between(0.4, 1.2), again: false });
   let eye = newEye();
+  const lookAt = to => {
+    eye.from = [eye.x, eye.y]; eye.to = to; eye.move = 0;
+    eye.pace = 0.13 + Math.hypot(to[0] - eye.x, to[1] - eye.y) * 0.014; // longer looks take a little longer
+  };
   const animateEye = (dt, s) => {
-    // Mostly it looks straight ahead, with a quick glance around now and then.
-    eye.rest -= dt;
+    // One thing at a time. From the centre it either blinks or glances somewhere, then rests in the centre again.
     const away = eye.to[0] || eye.to[1], leaving = s > CYCLE - 2.8;
-    if ((eye.rest < 0 && s > 2.6 && !leaving) || (leaving && away)) {
-      const next = away ? [0, 0] : LOOKS[(Math.random() * 8) | 0]; // always back to the centre before the next glance
-      eye.from = [eye.x, eye.y]; eye.to = next; eye.move = 0;
-      eye.pace = 0.13 + Math.hypot(next[0] - eye.x, next[1] - eye.y) * 0.014; // longer looks take a little longer
-      eye.rest = next[0] || next[1] ? between(0.9, 1.9) : between(4.5, 8.5);
-      if (Math.random() < 0.22 && eye.shut > 1.5) eye.shut = 0; // people often blink as they look away
+    eye.rest -= dt;
+    if (away) {
+      if (eye.rest < 0 || leaving) { lookAt([0, 0]); eye.rest = between(2.4, 4.6); }
+    } else if (eye.rest < 0 && s > 2.4 && !leaving) {
+      if (eye.again || Math.random() < 0.6) {
+        eye.shut = 0;
+        eye.again = !eye.again && Math.random() < 0.15; // now and then, twice in a row
+        eye.rest = eye.again ? 0.55 : between(1.8, 4);
+      } else {
+        lookAt(LOOKS[(Math.random() * LOOKS.length) | 0]);
+        eye.rest = between(0.9, 1.9);
+      }
     }
     eye.move = Math.min(1, eye.move + dt / eye.pace);
     const k = smooth(eye.move);
     eye.x = eye.from[0] + (eye.to[0] - eye.from[0]) * k;
     eye.y = eye.from[1] + (eye.to[1] - eye.from[1]) * k;
     eye.shut += dt;
-    if ((eye.blink -= dt) < 0) { eye.shut = 0; eye.blink = Math.random() < 0.15 ? 0.5 : between(3.2, 6.8); } // now and then, twice in a row
   };
   const openness = t => (t < 0.14 ? 1 - smooth(t / 0.14) : t < 0.22 ? 0 : t < 0.46 ? smooth((t - 0.22) / 0.24) : 1);
   const viewing = (f, x, y) => {
