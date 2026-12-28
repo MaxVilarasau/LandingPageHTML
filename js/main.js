@@ -31,25 +31,43 @@
     return noise(x / 2.2 + 60, y / 2.2 + 60, f.time) * (1 - clear * 0.8) + chart * clear * 0.32;
   };
 
-  // Paper: an eye rises out of the noise, blinks a few times, and sinks back.
-  const CYCLE = 13, BLINKS = [3, 5.6, 6.1, 9];
-  const openness = s => {
-    for (const b of BLINKS) {
-      const t = s - b;
-      if (t >= 0 && t < 0.46) return t < 0.14 ? 1 - smooth(t / 0.14) : t < 0.22 ? 0 : smooth((t - 0.22) / 0.24);
+  // Paper: an eye rises out of the noise, looks around, blinks, and sinks back.
+  const CYCLE = 26;
+  const LOOKS = [[-5, 0], [5, 0], [0, -3], [0, 3], [-4, -2], [4, -2], [-4, 2], [4, 2]]; // in cells: left, right, up, down and the corners
+  const between = (a, b) => a + Math.random() * (b - a);
+  const newEye = () => ({ x: 0, y: 0, from: [0, 0], to: [0, 0], move: 1, pace: 0.2, rest: between(1, 2), shut: 9, blink: between(2.6, 3.6) });
+  let eye = newEye();
+  const animateEye = (dt, s) => {
+    // Eyes jump and then rest. They come back to the centre about half of the time.
+    eye.rest -= dt;
+    const away = eye.to[0] || eye.to[1], leaving = s > CYCLE - 2.8;
+    if ((eye.rest < 0 && s > 2.6 && !leaving) || (leaving && away)) {
+      const next = leaving || (away && Math.random() < 0.65) ? [0, 0] : LOOKS.filter(l => l[0] !== eye.to[0] || l[1] !== eye.to[1])[(Math.random() * (away ? 7 : 8)) | 0];
+      eye.from = [eye.x, eye.y]; eye.to = next; eye.move = 0;
+      eye.pace = 0.13 + Math.hypot(next[0] - eye.x, next[1] - eye.y) * 0.014; // longer looks take a little longer
+      eye.rest = next[0] || next[1] ? between(1.3, 2.8) : between(2.6, 5.2);
+      if (Math.random() < 0.22 && eye.shut > 1.5) eye.shut = 0; // people often blink as they look away
     }
-    return 1;
+    eye.move = Math.min(1, eye.move + dt / eye.pace);
+    const k = smooth(eye.move);
+    eye.x = eye.from[0] + (eye.to[0] - eye.from[0]) * k;
+    eye.y = eye.from[1] + (eye.to[1] - eye.from[1]) * k;
+    eye.shut += dt;
+    if ((eye.blink -= dt) < 0) { eye.shut = 0; eye.blink = Math.random() < 0.15 ? 0.5 : between(3.2, 6.8); } // now and then, twice in a row
   };
+  const openness = t => (t < 0.14 ? 1 - smooth(t / 0.14) : t < 0.22 ? 0 : t < 0.46 ? smooth((t - 0.22) / 0.24) : 1);
   const viewing = (f, x, y) => {
-    const s = (f.time / 0.6) % CYCLE, u = x / f.cols, v = y / f.rows, r = Math.hypot(u, v), cell = 1 / f.rows;
+    const s = (f.time / 0.6) % CYCLE, u = x / f.cols, v = y / f.rows, cell = 1 / f.rows;
+    const r = Math.hypot((x - Math.round(eye.x)) / f.cols, (y - Math.round(eye.y)) / f.rows); // from the middle of the iris
     const lid = 0.25 - u * u * 1.15;
-    // The upper lid drops to meet the lower one, leaving a thin curve when shut.
-    const top = lid - Math.max(1.6 * cell, 2 * lid * openness(s));
+    // The upper lid drops to meet the lower one, leaving a thin curve when shut. It also follows the eye down.
+    const open = openness(eye.shut) * (1 - Math.max(0, eye.y) * 0.05);
+    const top = lid - Math.max(1.6 * cell, 2 * lid * open);
     const inside = lid > 0 && v < lid && v > top;
-    const lash = lid > 0 && v <= top + 1.2 * cell && v > top; // keeps an edge on the lid as it crosses the iris
-    const eye = !inside ? -1 : lash || r < 0.07 ? 1 : r < 0.155 ? -1 : 1;
+    const lash = inside && (v <= top + 1.2 * cell || v >= lid - 1.1 * cell); // keeps the outline whole when the iris reaches the edge
+    const dark = inside && (lash || r < 0.07 || r >= 0.155);
     const clear = smooth(clamp(Math.min(s / 1.8, (CYCLE - s) / 1.4)));
-    return noise(x / 2.2 + 90, y / 2.2 + 90, f.time) * (1 - clear * 0.8) + eye * clear * 0.32;
+    return noise(x / 2.2 + 90, y / 2.2 + 90, f.time) * (1 - clear * 0.8) + (dark ? 1 : -1) * clear * 0.32;
   };
 
   // Resume: one picture per panel, drawn cell by cell. "#" is a dark cell.
@@ -238,7 +256,7 @@
     if (!flat.matches) {
       const r = through(research) * 2;
       const active = r < 1 ? 0 : 1;
-      if (active !== shownPaper && !calm && !paused) { if (active) fields.viewing.time = 0; else market.t = 0; } // each scene starts from its beginning
+      if (active !== shownPaper && !calm && !paused) { if (active) { fields.viewing.time = 0; eye = newEye(); } else market.t = 0; } // each scene starts from its beginning
       shownPaper = active;
       papers.forEach((el, i) => { el.classList.toggle("is-on", i === active); el.style.setProperty("--p", clamp(r - i)); });
       track.style.transform = `translateX(${-through(resume) * overflow()}px)`;
@@ -280,6 +298,7 @@
     if (intro < 1) { intro = Math.min(1, intro + dt / 1.8); heroSize(); }
     onScroll();
     if (!paused && fields.thesis.seen && (market.t += dt) > RUN) Object.assign(market, { price: newMarket(), t: 0 });
+    if (!paused && fields.viewing.seen) animateEye(dt, (fields.viewing.time / 0.6) % CYCLE);
     for (const f of all) if (f.seen) f.draw(dt, paused);
   };
 
