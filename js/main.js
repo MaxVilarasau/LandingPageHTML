@@ -14,7 +14,7 @@
   const baseCell = () => Math.max(12, Math.round(innerWidth / 110));
 
   // Thesis: a price surfaces from the noise, climbs from left to right, and sinks back. Every run is a new random market.
-  const STEPS = 60, WAIT = 0.6, DRAW = 5.5, HOLD = 3.5, RUN = WAIT + DRAW + HOLD + 1.4;
+  const STEPS = 60, WAIT = 0.6, DRAW = 5.5, HOLD = 1.2, RUN = WAIT + DRAW + HOLD + 1.4;
   const newMarket = () => {
     const swing = 0.018 + Math.random() * 0.02, walk = [0];
     for (let i = 1; i <= STEPS; i++) walk.push(walk[i - 1] + (Math.random() + Math.random() + Math.random() - 1.5) * 2 * swing);
@@ -42,7 +42,7 @@
     eye.rest -= dt;
     const away = eye.to[0] || eye.to[1], leaving = s > CYCLE - 2.8;
     if ((eye.rest < 0 && s > 2.6 && !leaving) || (leaving && away)) {
-      const next = leaving || (away && Math.random() < 0.85) ? [0, 0] : LOOKS.filter(l => l[0] !== eye.to[0] || l[1] !== eye.to[1])[(Math.random() * (away ? 7 : 8)) | 0];
+      const next = away ? [0, 0] : LOOKS[(Math.random() * 8) | 0]; // always back to the centre before the next glance
       eye.from = [eye.x, eye.y]; eye.to = next; eye.move = 0;
       eye.pace = 0.13 + Math.hypot(next[0] - eye.x, next[1] - eye.y) * 0.014; // longer looks take a little longer
       eye.rest = next[0] || next[1] ? between(0.9, 1.9) : between(4.5, 8.5);
@@ -109,13 +109,13 @@
 ..................#.#`,
     trophy: `
 ....#############....
-.#########.#########.
+.###################.
+##..######.######..##
 ##..#####..######..##
 ##..######.######..##
-##..######.######..##
 .##.######.######.##.
-.###.####...####.###.
-..###.#########.###..
+.###.#####.#####.###.
+..###.###...###.###..
 ......#########......
 .......#######.......
 ........#####........
