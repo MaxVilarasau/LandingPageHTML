@@ -281,7 +281,7 @@
     lastY = -1;
   };
   const heroSize = () => {
-    const from = 150, to = heroCell(), k = 1 - (1 - intro) ** 4;
+    const from = 150, to = heroCell(), k = 1 - (1 - intro) ** 4 * (1 - heroP); // scrolling away finishes the opening zoom, so the cells always meet About at the same size
     const cell = (from + (to - from) * k) * (1 + heroP * (ZOOM - 1));
     fields.hero.blob = Math.max(0.4, (5.5 * to) / cell); // the noise stays put while cells grow, so the picture gets coarser
     fields.hero.cell = cell;
