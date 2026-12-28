@@ -22,6 +22,7 @@ canvas { display: block; width: 100%; }
 :focus-visible { outline: 3px solid var(--fg); outline-offset: 3px; box-shadow: 0 0 0 3px var(--bg); }
 .sr, .skip:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip:focus { position: fixed; z-index: 20; top: 0; left: 0; padding: 14px 20px; background: var(--fg); color: var(--bg); }
+.word { display: inline-block; white-space: nowrap; } /* titles break between words, never inside one */
 .ch { display: inline-block; text-align: center; white-space: pre; }
 .ch.inv { background: var(--fg); color: var(--bg); }
 .fill { position: absolute; inset: 0; height: 100%; }
@@ -56,6 +57,7 @@ h1 { flex: 1 0 100%; font-size: min(16.2vw, 20.5vh, 19rem); letter-spacing: -.05
 
 /* About */
 .about { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px 5vw; padding: clamp(110px, 20vh, 220px) var(--pad); }
+.about h2 { align-self: start; }
 .about__text { display: grid; gap: 1.5em; max-width: 46rem; font-size: clamp(1.1rem, 1.65vw, 1.65rem); line-height: 1.5; }
 .lead { font-size: 1.5em; font-weight: 700; letter-spacing: -.03em; line-height: 1.2; }
 .w { transition: opacity .35s; }
@@ -100,7 +102,6 @@ dd { font-size: 15.5px; line-height: 1.5; max-width: 34rem; }
 footer { --bg: #ffffff; --fg: #283237; background: var(--bg); color: var(--fg); } /* always white, so it stands apart from the resume */
 .foot { padding: calc(var(--pad) * 1.6) var(--pad); display: grid; justify-items: center; gap: 14px; text-align: center; }
 .foot__name { font-weight: 800; font-size: clamp(1.8rem, 5vw, 4rem); letter-spacing: -.05em; line-height: 1.1; }
-.foot__name [data-signs] { display: inline-block; white-space: nowrap; }
 .foot p:nth-child(2) { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 26px; }
 .foot p:nth-child(2) a { padding: 10px 0; font-weight: 600; }
 blockquote { margin: 8px 0 0; font-style: italic; }
