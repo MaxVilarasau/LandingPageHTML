@@ -55,6 +55,8 @@ class Field {
       colors: ["#ffffff", "#283237"], // cell colour for each sign; the sign takes the other
       font: '"JetBrains Mono", ui-monospace, monospace',
       noise: Field.noise,
+      depth: 40,                      // where in the noise the centre sits, from top to bottom
+      middle: null,                   // px from the top to the centre cell, when it isn't the middle of the canvas
       sample: null,                   // (field, x, y) => number, to replace the noise. x and y in cells from the centre
     }, options);
     this.layout();
@@ -77,6 +79,13 @@ class Field {
     this.rows = this.halfY * 2 + 1;
     this.left = Math.round(w / 2 - size * (this.halfX + 0.5));
     this.top = Math.round(h / 2 - size * (this.halfY + 0.5));
+    this.first = -this.halfY; // number of the top row, counted from the centre cell
+    if (this.middle !== null) {
+      const middle = this.middle * dpr;
+      this.first = Math.floor(0.5 - middle / size);
+      this.top = Math.round(middle + size * (this.first - 0.5));
+      this.rows = Math.ceil((h - this.top) / size);
+    }
     this.dpr = dpr;
     this.shown = new Int8Array(this.cols * this.rows).fill(-1);
     this.draw(0);
@@ -97,8 +106,8 @@ class Field {
   }
 
   value(col, row) {
-    const x = col - this.halfX, y = row - this.halfY;
-    let on = (this.sample ? this.sample(this, x, y) : this.noise(x / this.blob + 40, y / this.blob + 40, this.time)) > 0;
+    const x = col - this.halfX, y = row + this.first;
+    let on = (this.sample ? this.sample(this, x, y) : this.noise(x / this.blob + 40, y / this.blob + this.depth, this.time)) > 0;
     for (const w of this.waves) {
       const px = (this.left + (col + 0.5) * this.size) / this.dpr, py = (this.top + (row + 0.5) * this.size) / this.dpr;
       if (Math.abs(Math.hypot(px - w.x, py - w.y) - w.age * 900) < this.px * 1.4) on = !on;

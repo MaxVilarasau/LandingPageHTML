@@ -11,6 +11,8 @@
 
   /* ---------- fields ---------- */
   const heroCell = () => (innerWidth < 600 ? 22 : innerWidth < 1400 ? 28 : 32);
+  // Home ends close up, About stays there, and Projects starts from there: one field across the three, with one clock.
+  const ZOOM = 4.2, closeUp = () => heroCell() * ZOOM;
   const baseCell = () => Math.max(12, Math.round(innerWidth / 110));
 
   // Thesis: a price surfaces from the noise, climbs from left to right, blinks three times once complete, and sinks back. Every run is a new random market.
@@ -151,8 +153,13 @@
   };
 
   const setup = {
-    hero: { cell: calm ? heroCell() : 150, blob: 5.5 },
-    projects: { cell: baseCell(), blob: 4.4, speed: 0.35, time: 40 },
+    hero: { cell: calm ? heroCell() : 150, blob: 5.5, speed: 0 },
+    about: { cell: closeUp(), blob: 5.5 / ZOOM, speed: 0 },
+    projects: { cell: closeUp(), blob: 5.5 / ZOOM, speed: 0 },
+    foot: { cell: heroCell(), blob: 3.6, time: 20, sample: (f, x, y) => { // fuller towards the sides, and a light row on top to stay apart from the CV
+      const top = y <= f.first + (f.top < -f.size / 2 ? 1 : 0);
+      return top ? -1 : noise(x / f.blob + 20, y / f.blob + 20, f.time) + 0.16 * (Math.abs(x) / f.halfX) - 0.1;
+    } },
     thesis: { sample: thesis, time: 10 },
     viewing: { sample: viewing, time: calm ? 1.5 : 0 },
     fine: { sample: picture("briefcase", 1.4), time: 0 },
@@ -171,6 +178,7 @@
   const setCell = (f, cell) => { f.cell = cell; f.layout(); };
   const sizeFields = () => {
     for (const n of ["thesis", "viewing"]) setCell(fields[n], fields[n].canvas.clientWidth / 30);
+    setCell(fields.foot, heroCell());
     for (const n of ["fine", "mid", "wide"]) setCell(fields[n], flat.matches ? 11 : fields[n].canvas.clientWidth / 26);
   };
   document.fonts.load('500 20px "JetBrains Mono"', SIGN).then(() => all.forEach(f => f.layout(true)), () => {});
@@ -255,14 +263,26 @@
   const bar = $(".bar"), view = () => innerHeight - bar.offsetHeight;
   const through = el => { const r = el.getBoundingClientRect(); return clamp((bar.offsetHeight - r.top) / Math.max(1, r.height - view())); };
   const overflow = () => track.scrollWidth - innerWidth;
+  // Lines up the cells and the noise of Home, About and Projects, so nothing breaks where they meet.
+  const joinFields = () => {
+    const box = $(".about"), up = fields.hero.canvas.clientHeight / 2, down = fields.projects.canvas.clientHeight / 2;
+    box.style.height = "";
+    fields.about.middle = 1 - up; // counts its rows from the centre of Home. The canvas starts 1px early, to hide the seam
+    setCell(fields.about, closeUp());
+    const { px, blob } = fields.about, rows = Math.ceil((up + box.getBoundingClientRect().height + down) / px - 0.01);
+    box.style.height = rows * px - up - down + "px"; // a whole number of rows from the centre of Home to the centre of Projects
+    fields.projects.depth = fields.hero.depth + rows / blob;
+    fields.about.layout(true);
+  };
   const measure = () => {
     resume.style.height = flat.matches ? "" : view() + Math.max(0, overflow()) + "px";
     sizeFields();
+    joinFields();
     lastY = -1;
   };
   const heroSize = () => {
     const from = 150, to = heroCell(), k = 1 - (1 - intro) ** 4;
-    const cell = (from + (to - from) * k) * (1 + heroP * 3.2);
+    const cell = (from + (to - from) * k) * (1 + heroP * (ZOOM - 1));
     fields.hero.blob = Math.max(0.4, (5.5 * to) / cell); // the noise stays put while cells grow, so the picture gets coarser
     fields.hero.cell = cell;
     fields.hero.layout();
@@ -283,7 +303,8 @@
     if (!calm) [-14, 8, -22].forEach((d, i) => (lines[i].style.transform = `translateX(${d * heroP}%)`));
 
     const near = 1 - through(projects); // starts close up and zooms out as you scroll
-    setCell(fields.projects, baseCell() + near * near * (innerWidth < 700 ? 34 : 54));
+    fields.projects.blob = 4.4 * (fields.about.blob / 4.4) ** near;
+    setCell(fields.projects, baseCell() * (closeUp() / baseCell()) ** near);
 
     if (!flat.matches) {
       const r = through(research) * 2;
@@ -314,7 +335,11 @@
   const button = $("#pause");
   const setPaused = v => { paused = v; button.classList.toggle("is-paused", v); button.title = v ? "Play animation" : "Pause animation"; button.setAttribute("aria-label", button.title); };
   button.addEventListener("click", () => setPaused(!paused));
-  for (const f of [fields.hero, fields.projects]) f.canvas.addEventListener("click", e => { const r = f.canvas.getBoundingClientRect(); f.wave(e.clientX - r.left, e.clientY - r.top); });
+  const joined = [fields.hero, fields.about, fields.projects];
+  for (const f of joined) f.canvas.addEventListener("click", e => { // the wave crosses from one section into the next
+    for (const g of joined) if (g.seen) { const r = g.canvas.getBoundingClientRect(); g.wave(e.clientX - r.left, e.clientY - r.top); }
+  });
+  fields.foot.canvas.addEventListener("click", e => { const r = fields.foot.canvas.getBoundingClientRect(); fields.foot.wave(e.clientX - r.left, e.clientY - r.top); });
   fields.viewing.canvas.addEventListener("click", () => {
     if (paused || eye.shut < 0.46) return; // already blinking
     eye.shut = 0;
@@ -326,7 +351,7 @@
   tell();
 
   /* ---------- one loop for everything ---------- */
-  let last = performance.now();
+  let last = performance.now(), clock = 0;
   const frame = now => {
     requestAnimationFrame(frame);
     const dt = clamp((now - last) / 1000, 0, 0.05);
@@ -337,7 +362,9 @@
     glitch(now);
     if (!paused && fields.thesis.seen && (market.t += dt) > RUN) Object.assign(market, { price: newMarket(), t: 0 });
     if (!paused && fields.viewing.seen) animateEye(dt, (fields.viewing.time / 0.6) % CYCLE);
-    for (const f of all) if (f.seen) f.draw(dt, paused);
+    if (!paused) clock = (clock + dt * 0.6) % 256;
+    for (const f of joined) f.time = clock;
+    for (const f of all) f.seen ? f.draw(dt, paused) : (f.waves.length = 0);
   };
 
   setPaused(paused);
