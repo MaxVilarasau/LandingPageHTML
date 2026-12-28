@@ -33,11 +33,10 @@
     return noise(x / 2.2 + 60, y / 2.2 + 60, f.time) * (1 - clear * 0.8) + chart * clear * 0.32;
   };
 
-  // Paper: an eye rises out of the noise, looks around, blinks, and sinks back.
+  // Paper: an eye rises out of the noise, looks around, and sinks back. It blinks when clicked.
   const CYCLE = 26;
   const LOOKS = [[-4, -2], [4, -2], [-4, 2], [4, 2]]; // in cells: only the four corners
   const between = (a, b) => a + Math.random() * (b - a);
-  const BLINK = 0.33; // chance of a blink each time it chooses; otherwise it glances
   const newEye = () => ({ x: 0, y: 0, from: [0, 0], to: [0, 0], move: 1, pace: 0.2, shut: 9, rest: between(0.4, 1.2) });
   let eye = newEye();
   const lookAt = to => {
@@ -45,19 +44,14 @@
     eye.pace = 0.13 + Math.hypot(to[0] - eye.x, to[1] - eye.y) * 0.014; // longer looks take a little longer
   };
   const animateEye = (dt, s) => {
-    // One thing at a time. From the centre it either blinks or glances somewhere, then rests in the centre again.
+    // From the centre it glances somewhere, then comes back and rests in the centre again.
     const away = eye.to[0] || eye.to[1], leaving = s > CYCLE - 2.8;
     eye.rest -= dt;
     if (away) {
       if (eye.rest < 0 || leaving) { lookAt([0, 0]); eye.rest = between(2.4, 4.6); }
     } else if (eye.rest < 0 && s > 2.4 && !leaving) {
-      if (Math.random() < BLINK) {
-        eye.shut = 0;
-        eye.rest = between(1.8, 4);
-      } else {
-        lookAt(LOOKS[(Math.random() * LOOKS.length) | 0]);
-        eye.rest = between(0.9, 1.9);
-      }
+      lookAt(LOOKS[(Math.random() * LOOKS.length) | 0]);
+      eye.rest = between(0.9, 1.9);
     }
     eye.move = Math.min(1, eye.move + dt / eye.pace);
     const k = smooth(eye.move);
@@ -288,8 +282,8 @@
     heroSize();
     if (!calm) [-14, 8, -22].forEach((d, i) => (lines[i].style.transform = `translateX(${d * heroP}%)`));
 
-    const c = through(projects);
-    setCell(fields.projects, baseCell() + c * c * (innerWidth < 700 ? 34 : 54));
+    const near = 1 - through(projects); // starts close up and zooms out as you scroll
+    setCell(fields.projects, baseCell() + near * near * (innerWidth < 700 ? 34 : 54));
 
     if (!flat.matches) {
       const r = through(research) * 2;
@@ -321,6 +315,11 @@
   const setPaused = v => { paused = v; button.classList.toggle("is-paused", v); button.title = v ? "Play animation" : "Pause animation"; button.setAttribute("aria-label", button.title); };
   button.addEventListener("click", () => setPaused(!paused));
   for (const f of [fields.hero, fields.projects]) f.canvas.addEventListener("click", e => { const r = f.canvas.getBoundingClientRect(); f.wave(e.clientX - r.left, e.clientY - r.top); });
+  fields.viewing.canvas.addEventListener("click", () => {
+    if (paused || eye.shut < 0.46) return; // already blinking
+    eye.shut = 0;
+    eye.rest = Math.max(eye.rest, 0.6); // it doesn't start a new look with the lid down
+  });
   // Madrid time with seconds. The offset follows summer time by itself: GMT+1 in winter, GMT+2 in summer.
   const madrid = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Madrid", timeZoneName: "shortOffset" });
   const tell = () => { $("#clock").textContent = madrid.format(new Date()); setTimeout(tell, 1000 - (Date.now() % 1000)); };
