@@ -49,27 +49,32 @@ canvas { display: block; width: 100%; }
 .hero__in { position: absolute; inset: auto 0 0; padding: var(--pad); display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; pointer-events: none; }
 .hero__in a { pointer-events: auto; }
 h1 { flex: 1 0 100%; font-size: min(16.2vw, 20.5vh, 19rem); letter-spacing: -.055em; }
+.hero .block { clip-path: inset(0); transition: clip-path .7s cubic-bezier(.7, 0, .2, 1); } /* the name comes in one line after another */
+.line--2 .block { transition-delay: .15s; }
+.line--3 .block { transition-delay: .3s; }
+.is-opening .hero .block { clip-path: inset(0 100% 0 0); }
 .line { display: block; width: fit-content; will-change: transform; }
 .line--2 { margin-left: 0; }
 .line--3 { margin-left: 1.1em; }
 .block { display: inline-block; padding: .06em .12em .1em .09em; background: var(--bg); white-space: nowrap; }
 .line + .line { margin-top: -.02em; }
 
-/* About: white cards over the same field, which stays at one size */
-.about { position: relative; display: grid; align-content: center; align-items: start; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px 5vw; padding: clamp(110px, 20vh, 220px) var(--pad); }
+/* About: white cards over the same field, which zooms out in the open space after the text */
+.about, .projects { position: relative; display: grid; align-content: start; align-items: start; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px 5vw; }
+.about { padding: clamp(110px, 20vh, 220px) var(--pad) 105vh; padding-bottom: 105svh; }
 .about .fill { top: -1px; height: calc(100% + 2px); } /* covers the hairline where it meets Home and Projects */
 .sheet { --bg: #ffffff; --fg: #283237; position: relative; padding: clamp(20px, 3vw, 48px); background: var(--bg); color: var(--fg); } /* always white */
-.about h2 { justify-self: start; }
+.about h2, .projects h2 { justify-self: start; }
 .about__text { display: grid; gap: 1.5em; max-width: 50rem; font-size: clamp(1.1rem, 1.65vw, 1.65rem); line-height: 1.5; }
 .lead { font-size: 1.5em; font-weight: 700; letter-spacing: -.03em; line-height: 1.2; }
 .w { transition: opacity .35s; }
 .w.dim { opacity: .3; }
 
-/* Projects: a card over a field that zooms out as you scroll */
-.projects { height: 260vh; height: 260svh; }
-.card { position: absolute; left: var(--pad); bottom: var(--pad); width: min(46rem, 100% - 2 * var(--pad)); padding: clamp(20px, 3vw, 48px); background: var(--bg); }
-.card h2 { font-size: clamp(3rem, min(9vw, 17vh), 9rem); }
-.card h3 { margin: .7em 0 .35em; font-size: clamp(1.6rem, 2.8vw, 2.6rem); }
+/* Projects: a card for the title and one per project, over the field once it is small */
+.projects { grid-template-columns: minmax(0, 1fr); gap: 24px; min-height: calc(100vh - var(--nav)); min-height: calc(100svh - var(--nav)); padding: clamp(32px, 7vh, 96px) var(--pad) clamp(48px, 14vh, 160px); }
+.projects__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 32rem), 1fr)); gap: 24px; } /* as many boxes side by side as fit */
+.card { --bg: #283237; --fg: #ffffff; position: relative; padding: clamp(20px, 3vw, 48px); background: var(--bg); color: var(--fg); } /* always dark */
+.card h3 { margin-bottom: .35em; font-size: clamp(1.6rem, 2.8vw, 2.6rem); }
 .card ul { list-style: none; display: flex; flex-wrap: wrap; gap: 2px 32px; margin: 14px 0 20px; }
 .card b { font-weight: 700; margin-right: 6px; }
 time { font-variant-numeric: tabular-nums; }
@@ -98,9 +103,11 @@ time { font-variant-numeric: tabular-nums; }
 .panel--intro h2 { margin-bottom: 14px; }
 .panel canvas { height: min(74vh, 720px); }
 .panel h3 { margin-bottom: clamp(18px, 4vh, 40px); font-size: clamp(2.2rem, 4.6vw, 4.6rem); }
-.panel dl { display: grid; gap: clamp(12px, 2.4vh, 24px); }
-dt { font-weight: 700; font-size: 18px; line-height: 1.35; }
+.panel dl { display: grid; gap: clamp(14px, 3vh, 32px); }
+dt { margin-bottom: 2px; font-weight: 700; font-size: 21px; line-height: 1.25; letter-spacing: -.015em; }
 dd { font-size: 15.5px; line-height: 1.5; max-width: 34rem; }
+.org { font-weight: 600; }
+.when { margin-bottom: 7px; font-size: 13.5px; opacity: .7; }
 
 /* Footer */
 footer { --bg: #ffffff; --fg: #283237; position: relative; padding: clamp(72px, 8vw, 128px) var(--pad); background: var(--bg); color: var(--fg); } /* always white, so it stands apart from the resume */
@@ -137,7 +144,6 @@ footer { --bg: #ffffff; --fg: #283237; position: relative; padding: clamp(72px, 
   .panel canvas { height: 260px; }
 }
 @media (max-width: 700px) { .card p { font-size: 15px; line-height: 1.5; } }
-@media (max-height: 560px) { .projects { height: auto; } .projects .pin { position: relative; top: 0; height: auto; padding: 28px var(--pad); } .card { position: relative; left: 0; bottom: 0; width: auto; } }
 @media (max-width: 640px) {
   .bar nav { flex: 1; justify-content: space-between; }
   .bar a { padding: 0 clamp(6px, 2.6vw, 14px); font-size: 14px; }
