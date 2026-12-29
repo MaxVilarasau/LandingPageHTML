@@ -278,7 +278,7 @@
 
   const lines = $$(".line"), papers = $$(".paper");
   const hero = $(".hero"), about = $(".about"), projects = $(".projects"), research = $(".research"), resume = $(".resume"), track = $(".track");
-  const OPENING = 5, NAME_AT = 2, SPREAD = [0.5, 3]; // seconds: how long the opening zoom takes, when the name comes in, and when the dark squares spread
+  const OPENING = 5, NAME_AT = 2, SPREAD = [1.2, 3.4]; // seconds: how long the opening zoom takes, when the name comes in, and when the dark squares spread
   let intro = calm ? 1 : 0, opening = !calm, heroP = 0, lastY = -1, shownPaper = 0;
 
   // Where everything is on the page. Read once per layout, so scrolling never has to ask the browser again.
@@ -314,6 +314,23 @@
   };
   // A grid sits on whole pixels, so its centre can miss the middle of the canvas by up to half a pixel, a different half for each cell size.
   const miss = (length, size) => { const edge = length / 2 - size * (Math.ceil(length / size / 2) + 0.5); return Math.round(edge) - edge; };
+  // Before the dark squares spread, a few switch on by themselves, like lights warming up: first two near the centre, then more and more.
+  // Each one blinks (2.5 times a second at most, faster flashing can trigger seizures) and then stays on if the field is dark there.
+  let spin = 0; // makes every opening different
+  const ignite = () => { spin = (Math.random() * 2 ** 31) | 0; };
+  ignite();
+  const chance = (x, y, n) => { // 0 to 1, always the same for one cell of one opening
+    let h = Math.imul(x + 512, 374761393) ^ Math.imul(y + 512, 668265263) ^ Math.imul(n + spin, 1274126177);
+    h = Math.imul(h ^ (h >>> 13), 1103515245);
+    return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32;
+  };
+  const lit = (x, y, n, t) => {
+    const side = spin & 1 ? 1 : -1;
+    const at = x === side && y === 0 ? 0.4 : x === -side && y === 0 ? 0.75 : chance(x, y, 1) < 0.35 ? 0.6 + 1.8 * Math.sqrt(chance(x, y, 2)) : Infinity;
+    if (t < at) return false;
+    const beat = Math.floor((t - at) / 0.2), blinks = chance(x, y, 3) < 0.5 ? 2 : 3; // on, off, on, off...
+    return beat < blinks * 2 ? beat % 2 === 0 : n > 0;
+  };
   const heroSize = () => {
     const f = fields.hero, { dpr } = f, { width, height, style } = f.canvas, gliding = intro < 1 && heroP < 1;
     const rest = Math.round(heroCell() * dpr); // cell at the end of the opening, in device pixels
@@ -321,7 +338,8 @@
     const cell = from * (to / from) ** k * (1 + heroP * (ZOOM - 1));
     f.blob = 5.5 / (1 + heroP * (ZOOM - 1)); // the opening pulls back from the picture. Scrolling keeps the noise in place while cells grow, so it gets coarser
     const w = width / dpr / 2, h = height / dpr / 2, spread = clamp((intro * OPENING - SPREAD[0]) / (SPREAD[1] - SPREAD[0]));
-    f.veil = spread < 1 && heroP < 1 ? (x, y) => Math.max(0, Math.hypot(x - w, y - h) / Math.hypot(w, h) + 0.35 - spread * 1.6) * 3 * (1 - heroP) : null; // dark squares spread from the centre
+    const seconds = intro * OPENING;
+    f.veil = spread < 1 && heroP < 1 ? (px, py, x, y, n) => (lit(x, y, n, seconds) ? -1 : Math.max(0, Math.hypot(px - w, py - h) / Math.hypot(w, h) + 0.35 - spread * 1.6) * 3 * (1 - heroP)) : null; // then they spread from the centre
     // Cells are whole pixels. While the opening zoom runs, the canvas is stretched by what is missing (3% at most) and nudged so the
     // centre stays put, so it glides instead of stepping.
     if (gliding) {
@@ -395,7 +413,7 @@
     for (const f of all) f.waves.length = 0;
     fields.viewing.time = 0; eye = newEye();
     Object.assign(market, { price: newMarket(), t: 0 });
-    intro = clock = 0; lastY = -1;
+    intro = clock = 0; lastY = -1; ignite();
     opening = true; root.classList.add("is-opening");
   });
   const button = $("#pause");

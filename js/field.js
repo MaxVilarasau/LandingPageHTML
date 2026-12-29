@@ -56,7 +56,7 @@ class Field {
       blob: 4,      // cells per noise step: 1.4 is confetti, 10 is continents
       speed: 0.6,   // noise steps per second
       depth: 40,    // where in the noise the centre sits, from top to bottom
-      veil: null,   // (px, py) => amount taken off the noise there: 0 leaves it, 1 empties it
+      veil: null,   // (px, py, x, y, noise) => how high the noise must be there to turn a cell dark. 0 is the normal field, 1 keeps it light
       span: null,   // [from, to] px of the canvas to paint, when most of it is off screen
       middle: null, // px from the top to the centre cell, when it isn't the middle of the canvas
       sample: null, // (field, x, y) => number, to replace the noise. x and y in cells from the centre
@@ -109,7 +109,7 @@ class Field {
     const n = this.sample ? this.sample(this, x, y) : this.noise(x / this.blob + 40, y / this.blob + this.depth, this.time);
     if (!this.veil && !this.waves.length) return n > 0 ? 1 : 0;
     const px = (this.left + (col + 0.5) * this.size) / this.dpr, py = (this.top + (row + 0.5) * this.size) / this.dpr;
-    let on = n > (this.veil ? this.veil(px, py) : 0);
+    let on = n > (this.veil ? this.veil(px, py, x, y, n) : 0);
     for (const w of this.waves) {
       if (Math.abs(Math.hypot(px - w.x, py - w.y) - w.age * 900) < this.px * 1.4) on = !on;
     }
