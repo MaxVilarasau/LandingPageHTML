@@ -227,6 +227,18 @@
       if (!run.left.length) running.delete(chars);
     }
   };
+  // The two research scenes sit behind a curtain that closes from the top and the bottom until it meets in the middle, and opens from there.
+  // On a change of publication the old one closes first, then the new one opens and starts from its beginning.
+  const CLOSE = calm ? 0 : 450; // ms, must match style.css
+  const curtains = $$(".paper figure").map((el, i) => ({ el, i, middle: 0, want: false, open: false }));
+  let shut = 0; // when the last one to close is closed
+  const drawCurtains = now => {
+    for (const c of curtains) if (c.open && !c.want) { c.open = false; c.el.classList.remove("is-open"); shut = now + CLOSE; }
+    for (const c of curtains) if (!c.open && c.want && now >= shut) {
+      c.open = true; c.el.classList.add("is-open");
+      if (!calm && !paused) { if (c.i) { fields.viewing.time = 0; eye = newEye(); } else market.t = 0; }
+    }
+  };
   // Every title glitches each time it comes on screen, then every few seconds while it stays there.
   const AGAIN = 7000;
   let titles = [];
@@ -245,6 +257,7 @@
       if (on && (!t.on || now >= t.next)) {
         const [first, again] = t.el.tagName === "H1" ? [2500, 1250] : [500, 250]; // the name in Home takes its time
         flicker(t.chars, t.on ? again : first);
+        if (!calm && !paused) t.el.closest(".foot")?.classList.toggle("is-light"); // the footer card swaps its two colours with every glitch
         t.next = now + AGAIN;
       }
       t.on = on;
@@ -280,7 +293,7 @@
   const lines = $$(".line"), papers = $$(".paper");
   const hero = $(".hero"), about = $(".about"), projects = $(".projects"), research = $(".research"), resume = $(".resume"), track = $(".track");
   const OPENING = 5, NAME_AT = 2, SPREAD = [1.2, 3.4]; // seconds at full speed: how long the opening zoom takes, when the name comes in, and when the dark squares spread
-  let intro = calm ? 1 : 0, opening = !calm, heroP = 0, lastY = -1, shownPaper = 0;
+  let intro = calm ? 1 : 0, opening = !calm, heroP = 0, lastY = -1;
 
   // Where everything is on the page. Read once per layout, so scrolling never has to ask the browser again.
   const bar = $(".bar"), page = new Map();
@@ -319,6 +332,7 @@
     resume.style.height = flat.matches ? "" : view + Math.max(0, slack) + "px";
     [hero, about, projects, research, resume].forEach(locate);
     for (const w of words) w.top = w.el.getBoundingClientRect().top + scrollY;
+    for (const c of curtains) { const box = c.el.getBoundingClientRect(); c.middle = (box.top + box.bottom) / 2 + scrollY; } // used only where they are not pinned
     for (const s of slides) {
       const wide = root.clientWidth, first = Math.min(...s.cards.map(el => el.offsetLeft)), last = Math.max(...s.cards.map(el => el.offsetLeft + el.offsetWidth));
       const enter = s.side > 0 ? wide - first : last; // px to be gone on the side they come from
@@ -400,11 +414,12 @@
     if (!flat.matches) {
       const r = through(research) * 2;
       const active = r < 1 ? 0 : 1;
-      if (active !== shownPaper && !calm && !paused) { if (active) { fields.viewing.time = 0; eye = newEye(); } else market.t = 0; } // each scene starts from its beginning
-      shownPaper = active;
+      const { top, height } = page.get(research), inside = scrollY + nav - top;
+      const staged = inside > -0.3 * view && inside < height - 0.8 * view; // Research has the screen: from a third before it settles until the CV starts to come in
+      curtains.forEach((c, i) => (c.want = staged && i === active));
       papers.forEach((el, i) => { el.classList.toggle("is-on", i === active); el.style.setProperty("--p", clamp(r - i)); });
       track.style.transform = `translateX(${-through(resume) * slack}px)`;
-    }
+    } else for (const c of curtains) { const y = (c.middle - scrollY - nav) / view; c.want = y > 0.1 && y < 0.9; }
     for (const w of words) {
       const dim = w.top - scrollY > innerHeight * 0.78;
       if (dim !== w.dim) { w.dim = dim; w.el.classList.toggle("dim", dim); }
@@ -439,6 +454,18 @@
   const button = $("#pause");
   const setPaused = v => { paused = v; stale = true; button.classList.toggle("is-paused", v); button.title = v ? "Play animation" : "Pause animation"; button.setAttribute("aria-label", button.title); };
   button.addEventListener("click", () => setPaused(!paused));
+  // A project without a site yet: its button says so for a moment
+  $$("[data-soon]").forEach(btn => {
+    const label = btn.textContent;
+    let back;
+    btn.addEventListener("click", () => {
+      btn.style.minWidth = btn.offsetWidth + "px";
+      btn.textContent = "Coming soon";
+      clearTimeout(back);
+      back = setTimeout(() => (btn.textContent = label), 2000);
+    });
+  });
+
   const joined = [fields.hero, fields.about, fields.projects];
   for (const f of joined) f.canvas.addEventListener("click", e => { // the wave crosses from one section into the next
     for (const g of joined) if (g.seen) { const r = g.canvas.getBoundingClientRect(); g.wave(e.clientX - r.left, e.clientY - r.top); }
@@ -472,6 +499,7 @@
     if (!calm) glide(dt);
     if (opening && (intro * OPENING >= NAME_AT || heroP > 0.02)) { opening = false; root.classList.remove("is-opening"); } // the name comes in, or at once if you scroll
     glitch(now);
+    drawCurtains(now);
     if (!paused && fields.thesis.seen && (market.t += dt) > RUN) Object.assign(market, { price: newMarket(), t: 0 });
     if (!paused && fields.viewing.seen) animateEye(dt, (fields.viewing.time / 0.6) % CYCLE);
     if (!paused) clock = (clock + dt * 0.6) % 256;
