@@ -18,12 +18,13 @@
 <link rel="icon" href="favicon/favicon-16x16.png?v=3" sizes="16x16" type="image/png">
 <link rel="apple-touch-icon" href="favicon/apple-touch-icon.png?v=3">
 <link rel="preload" href="fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/style.css?v=28">
+<link rel="preload" href="fonts/sora-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css?v=29">
 <script>
   // Hides the name until the opening has run for a moment. If anything goes wrong, it shows after 8 seconds anyway.
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
     document.documentElement.classList.add("is-opening");
-    setTimeout(() => document.documentElement.classList.remove("is-opening"), 8000);
+    window.showName = setTimeout(() => document.documentElement.classList.remove("is-opening"), 8000);
   }
 </script>
 </head>
@@ -41,7 +42,7 @@
 
 <main>
   <!-- NAME -->
-  <section class="hero" id="top" data-tone="dark">
+  <section class="hero" id="top">
     <div class="pin">
       <canvas class="fill" data-field="hero" aria-hidden="true"></canvas>
       <div class="hero__in">
@@ -56,7 +57,7 @@
   </section>
 
   <!-- ABOUT -->
-  <section class="about" id="about" data-tone="dark">
+  <section class="about" id="about">
     <canvas class="fill" data-field="about" aria-hidden="true"></canvas>
     <h2 class="sheet"><span data-signs>About</span></h2>
     <div class="about__text sheet">
@@ -70,7 +71,7 @@
   </section>
 
   <!-- PROJECTS -->
-  <section class="projects" id="projects" data-tone="dark">
+  <section class="projects" id="projects">
     <canvas class="fill" data-field="projects" aria-hidden="true"></canvas>
     <h2 class="card"><span data-signs>Projects</span></h2>
     <div class="projects__list">
@@ -88,7 +89,7 @@
   </section>
 
   <!-- RESEARCH -->
-  <section class="research" id="research" data-tone="dark">
+  <section class="research" id="research">
     <div class="pin">
       <h2 data-signs>Research</h2>
       <article class="paper is-on">
@@ -115,7 +116,7 @@
   </section>
 
   <!-- RESUME -->
-  <section class="resume" id="cv" data-tone="dark">
+  <section class="resume" id="cv">
     <div class="pin">
       <div class="track">
         <div class="panel panel--intro">
@@ -171,7 +172,7 @@
 </footer>
 
 <script src="vendor/lenis.min.js"></script>
-<script src="js/field.js?v=5"></script>
-<script src="js/main.js?v=32"></script>
+<script src="js/field.js?v=6"></script>
+<script src="js/main.js?v=33"></script>
 </body>
 </html>
