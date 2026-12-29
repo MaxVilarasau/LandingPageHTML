@@ -41,7 +41,11 @@ canvas { display: block; width: 100%; }
 .i-play, .is-paused .i-pause { display: none; }
 .is-paused .i-play { display: inline; }
 .bar a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
-.bar a[aria-current], .bar button:hover { background: var(--fg); color: var(--bg); }
+.bar a[aria-current] { background: var(--fg); color: var(--bg); }
+/* Only the disc swaps colours. The square around it stays as it is. */
+.bar button:active circle { fill: currentColor; }
+.bar button:active path { fill: var(--bg); }
+@media (hover: hover) { .bar button:hover circle { fill: currentColor; } .bar button:hover path { fill: var(--bg); } }
 .bar :focus-visible { outline-offset: -5px; outline-color: currentColor; box-shadow: none; }
 
 /* Name */
@@ -99,7 +103,8 @@ time { font-variant-numeric: tabular-nums; }
 /* Resume */
 .track { display: flex; width: max-content; height: 100%; will-change: transform; }
 .panel { width: min(88vw, 1180px); height: 100%; display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: 4vw; align-items: center; padding: var(--pad); border-left: 1px solid color-mix(in srgb, var(--fg) 35%, transparent); }
-.panel--intro { width: min(70vw, 1000px); display: flex; flex-direction: column; justify-content: center; align-items: flex-end; gap: 22px; border: 0; text-align: right; }
+.resume .pin { container-type: inline-size; }
+.panel--intro { width: calc(100vw - 1px); width: calc(100cqw - 1px); /* fills the page, so the line before Experience sits at its right edge until the section starts to move */ display: flex; flex-direction: column; justify-content: center; align-items: flex-end; gap: 22px; border: 0; text-align: right; }
 .panel--intro h2 { margin-bottom: 14px; }
 .panel canvas { height: min(74vh, 720px); }
 .panel h3 { margin-bottom: clamp(18px, 4vh, 40px); font-size: clamp(2.2rem, 4.6vw, 4.6rem); }
