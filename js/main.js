@@ -278,13 +278,24 @@
 
   const lines = $$(".line"), papers = $$(".paper");
   const hero = $(".hero"), about = $(".about"), projects = $(".projects"), research = $(".research"), resume = $(".resume"), track = $(".track");
-  const OPENING = 5, NAME_AT = 2, SPREAD = [1.2, 3.4]; // seconds: how long the opening zoom takes, when the name comes in, and when the dark squares spread
+  const OPENING = 5, NAME_AT = 2, SPREAD = [1.2, 3.4]; // seconds at full speed: how long the opening zoom takes, when the name comes in, and when the dark squares spread
   let intro = calm ? 1 : 0, opening = !calm, heroP = 0, lastY = -1, shownPaper = 0;
 
   // Where everything is on the page. Read once per layout, so scrolling never has to ask the browser again.
   const bar = $(".bar"), page = new Map();
   let nav = 0, view = 0, slack = 0; // height of the menu, room below it, and how far the CV track runs
   const locate = el => { const r = el.getBoundingClientRect(); page.set(el, { top: r.top + scrollY, height: r.height }); };
+  // The cards follow the scroll softly, a third of a second behind, so they glide even when the page moves fast.
+  const glide = dt => {
+    const k = 1 - Math.exp(-dt / 0.17);
+    for (const s of slides) {
+      if (s.jump) { s.mid = s.x = s.goal; s.jump = false; } else if (s.x === s.goal) continue;
+      s.mid += (s.goal - s.mid) * k;
+      s.x += (s.mid - s.x) * k;
+      if (Math.abs(s.goal - s.x) + Math.abs(s.goal - s.mid) < 0.1) s.mid = s.x = s.goal;
+      for (const el of s.cards) el.style.transform = `translateX(${s.x}px)`;
+    }
+  };
   // How far a pinned section has been scrolled, 0 to 1. Scenes start below the menu.
   const through = el => { const { top, height } = page.get(el); return clamp((scrollY + nav - top) / Math.max(1, height - view)); };
   // Home, About and Projects share one grid and one noise, so nothing breaks where they meet. About takes over the close-up cells
@@ -306,7 +317,11 @@
     resume.style.height = flat.matches ? "" : view + Math.max(0, slack) + "px";
     [hero, about, projects, research, resume].forEach(locate);
     for (const w of words) w.top = w.el.getBoundingClientRect().top + scrollY;
-    for (const s of slides) s.away = Math.max(...s.cards.map(el => (s.side > 0 ? root.clientWidth - el.offsetLeft : el.offsetLeft + el.offsetWidth))); // far enough to be gone
+    for (const s of slides) {
+      const away = Math.max(...s.cards.map(el => (s.side > 0 ? root.clientWidth - el.offsetLeft : el.offsetLeft + el.offsetWidth))); // far enough to be gone
+      if (away !== s.away) s.jump = true; // after a load or a new width they are simply there
+      s.away = away;
+    }
     sizeFields();
     joinFields();
     lastY = -1;
@@ -315,8 +330,8 @@
   const miss = (length, size) => { const edge = length / 2 - size * (Math.ceil(length / size / 2) + 0.5); return Math.round(edge) - edge; };
   // Before the dark squares spread, a few switch on by themselves, like lights warming up: first two near the centre, then more and more.
   // Each one blinks (2.5 times a second at most, faster flashing can trigger seizures) and then stays on if the field is dark there.
-  let spin = 0; // makes every opening different
-  const ignite = () => { spin = (Math.random() * 2 ** 31) | 0; };
+  let spin = 0, warm = 0; // spin makes every opening different, warm is how many seconds it has run
+  const ignite = () => { spin = (Math.random() * 2 ** 31) | 0; warm = 0; };
   ignite();
   const chance = (x, y, n) => { // 0 to 1, always the same for one cell of one opening
     let h = Math.imul(x + 512, 374761393) ^ Math.imul(y + 512, 668265263) ^ Math.imul(n + spin, 1274126177);
@@ -325,7 +340,7 @@
   };
   const lit = (x, y, n, t) => {
     const side = spin & 1 ? 1 : -1;
-    const at = x === side && y === 0 ? 0.4 : x === -side && y === 0 ? 0.75 : chance(x, y, 1) < 0.35 ? 0.6 + 1.8 * Math.sqrt(chance(x, y, 2)) : Infinity;
+    const at = x === side && y === 0 ? 0.4 : x === -side && y === 0 ? 0.75 : chance(x, y, 1) < 0.4 ? 0.6 + 3 * chance(x, y, 2) ** 0.65 : Infinity;
     if (t < at) return false;
     const beat = Math.floor((t - at) / 0.2), blinks = chance(x, y, 3) < 0.5 ? 2 : 3; // on, off, on, off...
     return beat < blinks * 2 ? beat % 2 === 0 : n > 0;
@@ -337,8 +352,7 @@
     const cell = from * (to / from) ** k * (1 + heroP * (ZOOM - 1));
     f.blob = 5.5 / (1 + heroP * (ZOOM - 1)); // the opening pulls back from the picture. Scrolling keeps the noise in place while cells grow, so it gets coarser
     const w = width / dpr / 2, h = height / dpr / 2, spread = clamp((intro * OPENING - SPREAD[0]) / (SPREAD[1] - SPREAD[0]));
-    const seconds = intro * OPENING;
-    f.veil = spread < 1 && heroP < 1 ? (px, py, x, y, n) => (lit(x, y, n, seconds) ? -1 : Math.max(0, Math.hypot(px - w, py - h) / Math.hypot(w, h) + 0.35 - spread * 1.6) * 3 * (1 - heroP)) : null; // then they spread from the centre
+    f.veil = spread < 1 && heroP < 1 ? (px, py, x, y, n) => (lit(x, y, n, warm) ? -1 : Math.max(0, Math.hypot(px - w, py - h) / Math.hypot(w, h) + 0.35 - spread * 1.6) * 3 * (1 - heroP)) : null; // then they spread from the centre
     // Cells are whole pixels. While the opening zoom runs, the canvas is stretched by what is missing (3% at most) and nudged so the
     // centre stays put, so it glides instead of stepping.
     if (gliding) {
@@ -370,11 +384,10 @@
     fields.about.blob = (5.5 / ZOOM) * ZOOM ** far;
     setCell(fields.about, closeUp() / ZOOM ** far);
 
-    if (!calm) for (const { section, cards, side, away } of slides) {
-      const { top, height } = page.get(section), inside = scrollY + nav - top; // px of the section already under the menu
+    for (const s of slides) {
+      const { top, height } = page.get(s.section), inside = scrollY + nav - top; // px of the section already under the menu
       const wave = t => (1 - Math.cos(Math.PI * clamp(t))) / 2;
-      const out = 1 - wave((inside / view + 0.85) / 0.75) + wave(((inside - height) / view + 0.75) / 0.65); // 1 off screen, 0 in place
-      for (const el of cards) el.style.transform = `translateX(${side * away * out}px)`;
+      s.goal = s.side * s.away * (1 - wave(inside / view + 1) + wave(((inside - height) / view + 0.8) / 0.8)); // away from its place on the way in and on the way out, 0 in between
     }
 
     if (!flat.matches) {
@@ -443,8 +456,13 @@
     const dt = clamp((now - last) / 1000, 0, 0.05);
     last = now;
     lenis?.raf(now);
-    if (intro < 1) { intro = Math.min(1, intro + dt / OPENING); heroSize(); }
+    if (intro < 1) {
+      warm += dt; // the opening runs at half speed while the first squares blink, then picks up: 6.2 seconds in all
+      intro = Math.min(1, intro + (dt * (0.5 + 0.5 * smooth(clamp((warm - 1.6) / 1.6)))) / OPENING);
+      heroSize();
+    }
     onScroll();
+    if (!calm) glide(dt);
     if (opening && (intro * OPENING >= NAME_AT || heroP > 0.02)) { opening = false; root.classList.remove("is-opening"); } // the name comes in, or at once if you scroll
     glitch(now);
     if (!paused && fields.thesis.seen && (market.t += dt) > RUN) Object.assign(market, { price: newMarket(), t: 0 });
