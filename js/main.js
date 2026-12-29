@@ -172,7 +172,7 @@
     field.seen = false;
     return field;
   });
-  const watcher = new IntersectionObserver(list => list.forEach(e => { const f = all.find(f => f.canvas === e.target); if (e.isIntersecting && !f.seen) f.since = f.time; f.seen = e.isIntersecting; }));
+  const watcher = new IntersectionObserver(list => list.forEach(e => { const f = all.find(f => f.canvas === e.target); if (e.isIntersecting && !f.seen) { f.since = f.time; if (f === fields.thesis && !calm) market.t = 0; } f.seen = e.isIntersecting; })); // scenes start over when they come into view
   all.forEach(f => watcher.observe(f.canvas));
 
   const setCell = (f, cell) => { f.cell = cell; f.layout(); };
@@ -246,7 +246,8 @@
 
   /* ---------- scrolling ---------- */
   const lenis = calm || !window.Lenis ? null : new Lenis({ lerp: 0.09 });
-  const go = y => (lenis ? lenis.scrollTo(y, { duration: 1.4 }) : scrollTo(0, y));
+  // Menu clicks travel at a pace that lets the scenes on the way play: the farther, the longer, with a gentle start and end.
+  const go = y => (lenis ? lenis.scrollTo(y, { duration: clamp(Math.abs(y - scrollY) / 850, 1.4, 3.6), easing: t => (1 - Math.cos(Math.PI * t)) / 2 }) : scrollTo(0, y));
   $$('a[href^="#"]').forEach(a => a.addEventListener("click", e => {
     const target = $(a.getAttribute("href"));
     e.preventDefault();
