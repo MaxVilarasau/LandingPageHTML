@@ -290,9 +290,8 @@
   // Home, About and Projects share one grid and one noise, so nothing breaks where they meet. About takes over the close-up cells
   // of Home, zooms out from its top to its end, around a fixed cell, and hands Projects the size Home has at rest.
   let zoomEnd = 1; // px scrolled inside About when the zoom is over
-  // The cards sway sideways while their section passes under the menu: in place at its start and end, farthest at its middle. About to the left, then Projects to the right.
-  const sheets = $$(".about .sheet"), sway = [[about, sheets, -1], [projects, $$(".projects .card"), 1]];
-  let drift = 0; // px at the farthest point
+  // The cards slide in from their side as their section arrives, and back out to it as the section leaves: About from the right, Projects from the left.
+  const slides = [{ section: about, cards: $$(".about .sheet"), side: 1 }, { section: projects, cards: $$(".projects .card"), side: -1 }];
   const joinFields = () => {
     const screen = fields.hero.canvas.clientHeight, { height } = page.get(about), dpr = Field.ratio();
     zoomEnd = Math.max(1, height - screen * 1.06); // just before Projects shows
@@ -307,7 +306,7 @@
     resume.style.height = flat.matches ? "" : view + Math.max(0, slack) + "px";
     [hero, about, projects, research, resume].forEach(locate);
     for (const w of words) w.top = w.el.getBoundingClientRect().top + scrollY;
-    drift = calm ? 0 : Math.max(0, Math.min(innerWidth * 0.045, Math.min(...sheets.map(el => el.offsetLeft)) - 24)); // none where the text already fills the width
+    for (const s of slides) s.away = Math.max(...s.cards.map(el => (s.side > 0 ? root.clientWidth - el.offsetLeft : el.offsetLeft + el.offsetWidth))); // far enough to be gone
     sizeFields();
     joinFields();
     lastY = -1;
@@ -371,10 +370,11 @@
     fields.about.blob = (5.5 / ZOOM) * ZOOM ** far;
     setCell(fields.about, closeUp() / ZOOM ** far);
 
-    for (const [section, cards, side] of sway) {
-      const { top, height } = page.get(section), pass = clamp((scrollY + nav - top) / height);
-      const move = drift ? `translateX(${(side * drift * (1 - Math.cos(2 * Math.PI * pass))) / 2}px)` : "";
-      for (const el of cards) el.style.transform = move;
+    if (!calm) for (const { section, cards, side, away } of slides) {
+      const { top, height } = page.get(section), inside = scrollY + nav - top; // px of the section already under the menu
+      const wave = t => (1 - Math.cos(Math.PI * clamp(t))) / 2;
+      const out = 1 - wave((inside / view + 0.85) / 0.75) + wave(((inside - height) / view + 0.75) / 0.65); // 1 off screen, 0 in place
+      for (const el of cards) el.style.transform = `translateX(${side * away * out}px)`;
     }
 
     if (!flat.matches) {
