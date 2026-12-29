@@ -18,7 +18,14 @@
 <link rel="icon" href="favicon/favicon-16x16.png?v=3" sizes="16x16" type="image/png">
 <link rel="apple-touch-icon" href="favicon/apple-touch-icon.png?v=3">
 <link rel="preload" href="fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/style.css?v=21">
+<link rel="stylesheet" href="css/style.css?v=22">
+<script>
+  // Hides the name until the opening has run for a moment. If anything goes wrong, it shows after 8 seconds anyway.
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    document.documentElement.classList.add("is-opening");
+    setTimeout(() => document.documentElement.classList.remove("is-opening"), 8000);
+  }
+</script>
 </head>
 <body>
 <a class="skip" href="#about">Skip to content</a>
@@ -64,10 +71,11 @@
 
   <!-- PROJECTS -->
   <section class="projects" id="projects" data-tone="dark">
-    <div class="pin">
-      <canvas class="fill" data-field="projects" aria-hidden="true"></canvas>
-      <div class="card">
-        <h2 data-signs>Projects</h2>
+    <canvas class="fill" data-field="projects" aria-hidden="true"></canvas>
+    <h2 class="card"><span data-signs>Projects</span></h2>
+    <div class="projects__list">
+      <!-- One box per project. To add another, copy this article below it. -->
+      <article class="card">
         <h3 data-signs>ADALID</h3>
         <p>A MedTech company in orthodontics. We’re building Mensura, a set of digital tools that bring case assessment and movement planning into one shared patient workspace.</p>
         <ul>
@@ -75,7 +83,7 @@
           <li><b>Luis Sierra Muntané</b> CTO</li>
         </ul>
         <a class="btn" href="https://adalid.io">Visit adalid.io</a>
-      </div>
+      </article>
     </div>
   </section>
 
@@ -120,9 +128,9 @@
           <div class="panel__text">
             <h3 data-signs>Experience</h3>
             <dl>
-              <div><dt>Senior Account Executive</dt><dd>Zarco (formerly Data4Deals), Madrid, January 2027 to present</dd><dd>Full-cycle B2B sales in FinTech, sold to Enterprise clients.</dd></div>
-              <div><dt>Account Executive</dt><dd>Zarco (formerly Data4Deals), Madrid, March to December 2026</dd><dd>Full-cycle B2B sales in FinTech, sold to Mid-Market and Enterprise clients. Top performer, achieved 180% of assigned quota on average.</dd></div>
-              <div><dt>Strategy Associate</dt><dd>Bluecap Management Consulting, Madrid, September 2025 to February 2026</dd><dd>Analyzed complex data and presented findings to C-suite executives.</dd></div>
+              <div><dt>Senior Account Executive</dt><dd class="org">Zarco (formerly Data4Deals)</dd><dd class="when">Madrid · January 2027 to present</dd><dd>Full-cycle B2B sales in FinTech, sold to Enterprise clients.</dd></div>
+              <div><dt>Account Executive</dt><dd class="org">Zarco (formerly Data4Deals)</dd><dd class="when">Madrid · March to December 2026</dd><dd>Full-cycle B2B sales in FinTech, sold to Mid-Market and Enterprise clients. Top performer, achieved 180% of assigned quota on average.</dd></div>
+              <div><dt>Strategy Associate</dt><dd class="org">Bluecap Management Consulting</dd><dd class="when">Madrid · September 2025 to February 2026</dd><dd>Analyzed complex data and presented findings to C-suite executives.</dd></div>
             </dl>
           </div>
         </div>
@@ -131,9 +139,9 @@
           <div class="panel__text">
             <h3 data-signs>Education</h3>
             <dl>
-              <div><dt>M.Sc. in Business Analytics</dt><dd>ICADE, Madrid, October 2024 to July 2025</dd><dd>Major in Machine Learning &amp; Artificial Intelligence. Honors in Artificial Intelligence &amp; Reinforcement Learning, Finance, and Thesis. GPA 8.8/10.</dd></div>
-              <div><dt>Bachelor in Global Studies &amp; Management</dt><dd>Ramon Llull University, Barcelona, September 2020 to June 2024</dd><dd>Major in Digital Business. Honors in Applied Statistics. GPA 7.1/10.</dd></div>
-              <div><dt>Professional Degree in Classical Piano</dt><dd>Granados-Marshall Academy, Barcelona, September 2016 to June 2020</dd><dd>Graduated in 4 years, where the average is 6.</dd></div>
+              <div><dt>M.Sc. in Business Analytics</dt><dd class="org">ICADE</dd><dd class="when">Madrid · October 2024 to July 2025</dd><dd>Major in Machine Learning &amp; Artificial Intelligence. Honors in Artificial Intelligence &amp; Reinforcement Learning, Finance, and Thesis. GPA 8.8/10.</dd></div>
+              <div><dt>Bachelor in Global Studies &amp; Management</dt><dd class="org">Ramon Llull University</dd><dd class="when">Barcelona · September 2020 to June 2024</dd><dd>Major in Digital Business. Honors in Applied Statistics. GPA 7.1/10.</dd></div>
+              <div><dt>Professional Degree in Classical Piano</dt><dd class="org">Granados-Marshall Academy</dd><dd class="when">Barcelona · September 2016 to June 2020</dd><dd>Graduated in 4 years, where the average is 6.</dd></div>
             </dl>
           </div>
         </div>
@@ -142,9 +150,9 @@
           <div class="panel__text">
             <h3 data-signs>Achievements</h3>
             <dl>
-              <div><dt>Jiu-Jitsu Blue Belt</dt><dd>Awarded by Robin Gracie, son of Hélio Gracie, founder of Jiu-Jitsu. Barcelona, February 2024</dd></div>
-              <div><dt>Classical Pianist</dt><dd>Performed at the Isaac Albéniz Classical Music Festival. Girona, August 2023</dd></div>
-              <div><dt>Waterski Nationals</dt><dd>Won 2 bronze medals in the 2018 Spanish Waterski Championship. Toledo, September 2018</dd></div>
+              <div><dt>Jiu-Jitsu Blue Belt</dt><dd class="when">Barcelona · February 2024</dd><dd>Awarded by Robin Gracie, son of Hélio Gracie, founder of Jiu-Jitsu.</dd></div>
+              <div><dt>Classical Pianist</dt><dd class="when">Girona · August 2023</dd><dd>Performed at the Isaac Albéniz Classical Music Festival.</dd></div>
+              <div><dt>Waterski Nationals</dt><dd class="when">Toledo · September 2018</dd><dd>Won 2 bronze medals in the 2018 Spanish Waterski Championship.</dd></div>
             </dl>
           </div>
         </div>
@@ -163,7 +171,7 @@
 </footer>
 
 <script src="vendor/lenis.min.js"></script>
-<script src="js/field.js?v=3"></script>
-<script src="js/main.js?v=28"></script>
+<script src="js/field.js?v=4"></script>
+<script src="js/main.js?v=29"></script>
 </body>
 </html>
