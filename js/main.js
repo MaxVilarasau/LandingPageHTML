@@ -287,7 +287,7 @@
   const locate = el => { const r = el.getBoundingClientRect(); page.set(el, { top: r.top + scrollY, height: r.height }); };
   // The cards follow the scroll softly, a little behind, so they glide even when the page moves fast.
   const glide = dt => {
-    const k = 1 - Math.exp(-dt / 0.22);
+    const k = 1 - Math.exp(-dt / 0.13);
     for (const s of slides) {
       if (s.jump) { s.mid = s.x = s.goal; s.jump = false; } else if (s.x === s.goal) continue;
       s.mid += (s.goal - s.mid) * k;
@@ -322,9 +322,8 @@
       const wide = root.clientWidth, first = Math.min(...s.cards.map(el => el.offsetLeft)), last = Math.max(...s.cards.map(el => el.offsetLeft + el.offsetWidth));
       const enter = s.side > 0 ? wide - first : last; // px to be gone on the side they come from
       const leave = Math.min(wide * 0.8, s.side > 0 ? last : wide - first); // on the other side the page carries them off the top before they are all the way out
-      const room = s.side > 0 ? first : wide - last; // free space on the way out. Without it (phones) they wait until the text has been read
       if (enter !== s.enter || leave !== s.leave) s.jump = true; // after a load or a new width they are simply there
-      Object.assign(s, { enter, leave, late: 0.55 + 0.45 * clamp(room / (wide * 0.25)) });
+      Object.assign(s, { enter, leave });
     }
     sizeFields();
     joinFields();
@@ -391,7 +390,8 @@
     for (const s of slides) {
       const { top, height } = page.get(s.section), inside = scrollY + nav - top; // px of the section already under the menu
       const wave = t => (1 - Math.cos(Math.PI * clamp(t))) / 2;
-      const before = 1 - wave(inside / view + 1), after = wave((inside - height) / (view * s.late) + 1); // 1 when gone, 0 in place
+      // 1 when gone, 0 in place. In place from when the section fills two thirds of the screen until half a screen of it is left
+      const before = 1 - wave((inside / view + 0.95) / 0.6), after = wave(((inside - height) / view + 0.5) / 0.45);
       s.goal = s.side * (s.enter * before - s.leave * after);
     }
 
