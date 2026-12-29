@@ -59,9 +59,9 @@ h1 { flex: 1 0 100%; font-size: min(16.2vw, 20.5vh, 19rem); letter-spacing: -.05
 .block { display: inline-block; padding: .06em .12em .1em .09em; background: var(--bg); white-space: nowrap; }
 .line + .line { margin-top: -.02em; }
 
-/* About: white cards over the same field, which zooms out in the open space after the text */
+/* About: white cards over the same field, which zooms out as you scroll through */
 .about, .projects { position: relative; display: grid; align-content: start; align-items: start; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px 5vw; }
-.about { padding: clamp(110px, 20vh, 220px) var(--pad) 105vh; padding-bottom: 105svh; }
+.about { min-height: 140vh; min-height: calc((100svh - var(--nav)) * 1.45); padding: clamp(110px, 20vh, 220px) var(--pad) clamp(56px, 12vh, 140px); }
 .about .fill { top: -1px; height: calc(100% + 2px); } /* covers the hairline where it meets Home and Projects */
 .sheet { --bg: #ffffff; --fg: #283237; position: relative; padding: clamp(20px, 3vw, 48px); background: var(--bg); color: var(--fg); } /* always white */
 .about h2, .projects h2 { justify-self: start; }
