@@ -14,7 +14,6 @@
   // Home ends close up, About starts there and zooms out on the way down, and Projects stays small: one field across the three, with one clock.
   const ZOOM = 4.2, closeUp = () => heroCell() * ZOOM;
   const closest = () => Math.max(innerWidth, innerHeight) * 0.65; // where the opening starts: one cross fills the screen
-  const baseCell = () => Math.max(12, Math.round(innerWidth / 110));
 
   // Thesis: a price surfaces from the noise, climbs from left to right, blinks three times once complete, and sinks back. Every run is a new random market.
   const STEPS = 60, WAIT = 0.6, DRAW = 5.5, REST = 0.4, BLINKS = 3, FLASH = 0.5, RUN = WAIT + DRAW + REST + BLINKS * FLASH + 0.8; // the noise starts to rise under the last blink, so it follows at once
@@ -156,7 +155,7 @@
   const setup = {
     hero: { cell: calm ? heroCell() : closest(), blob: 5.5, speed: 0, veil: calm ? null : () => 1 }, // opens with every square white
     about: { cell: closeUp(), blob: 5.5 / ZOOM, speed: 0 },
-    projects: { cell: baseCell(), blob: 4.4, speed: 0 },
+    projects: { cell: heroCell(), blob: 5.5, speed: 0 },
     foot: { cell: heroCell(), blob: 3.6, time: 20, sample: (f, x, y) => { // a light row on top keeps it apart from the CV
       const top = y <= f.first + (f.top < -f.size / 2 ? 1 : 0);
       return top ? -1 : noise(x / f.blob + 20, y / f.blob + 20, f.time);
@@ -266,7 +265,7 @@
   const through = el => { const r = el.getBoundingClientRect(); return clamp((bar.offsetHeight - r.top) / Math.max(1, r.height - view())); };
   const overflow = () => track.scrollWidth - innerWidth;
   // Home, About and Projects share one grid and one noise, so nothing breaks where they meet. About takes over the close-up cells
-  // of Home, zooms out from its top to its end, around a fixed cell, and hands the small ones to Projects.
+  // of Home, zooms out from its top to its end, around a fixed cell, and hands Projects the size Home has at rest.
   let zoomEnd = 1; // px scrolled inside About when the zoom is over
   const joinFields = () => {
     const box = $(".about"), screen = fields.hero.canvas.clientHeight, height = box.getBoundingClientRect().height;
@@ -277,7 +276,7 @@
     fields.about.middle = centre + 1; // the canvas starts 1px early, to hide the seam
     fields.projects.middle = centre - height;
     fields.about.depth = fields.projects.depth = fields.hero.depth + (row * ZOOM) / 5.5;
-    setCell(fields.projects, baseCell());
+    setCell(fields.projects, heroCell()); // the same size as Home at rest
     fields.about.layout(true);
     fields.projects.layout(true);
   };
@@ -315,8 +314,8 @@
     if (!calm) [-14, 8, -22].forEach((d, i) => (lines[i].style.transform = `translateX(${d * heroP}%)`));
 
     const far = clamp((bar.offsetHeight - about.getBoundingClientRect().top) / zoomEnd);
-    fields.about.blob = (5.5 / ZOOM) * ((4.4 * ZOOM) / 5.5) ** far;
-    setCell(fields.about, closeUp() * (baseCell() / closeUp()) ** far);
+    fields.about.blob = (5.5 / ZOOM) * ZOOM ** far;
+    setCell(fields.about, closeUp() / ZOOM ** far);
 
     if (!flat.matches) {
       const r = through(research) * 2;
