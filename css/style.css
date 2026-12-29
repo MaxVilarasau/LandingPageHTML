@@ -72,9 +72,9 @@ h1 { flex: 1 0 100%; font-size: min(16.2vw, 20.5vh, 19rem); letter-spacing: -.05
 
 /* Projects: a card for the title and one per project, over the field once it is small */
 .projects { min-height: calc(100vh - var(--nav)); min-height: calc(100svh - var(--nav)); padding: clamp(32px, 7vh, 96px) var(--pad) clamp(48px, 14vh, 160px); }
-.projects__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 32rem), 1fr)); gap: 24px; } /* as many boxes side by side as fit */
+.projects__list { display: grid; grid-template-columns: repeat(auto-fill, min(100%, 50rem)); gap: 24px; font-size: clamp(1.1rem, 1.65vw, 1.65rem); line-height: 1.5; } /* same box width and text size as About, as many side by side as fit */
 .card { --bg: #283237; --fg: #ffffff; position: relative; padding: clamp(20px, 3vw, 48px); background: var(--bg); color: var(--fg); } /* always dark */
-.card h3 { margin-bottom: .35em; font-size: clamp(1.6rem, 2.8vw, 2.6rem); }
+.card h3 { margin-bottom: .4em; font-size: 1.5em; line-height: 1.2; } /* like the first line in About */
 .card ul { list-style: none; display: flex; flex-wrap: wrap; gap: 2px 32px; margin: 14px 0 20px; }
 .card b { font-weight: 700; margin-right: 6px; }
 time { font-variant-numeric: tabular-nums; }
@@ -142,7 +142,6 @@ footer { --bg: #ffffff; --fg: #283237; position: relative; padding: clamp(72px, 
   .panel--intro { padding-top: 64px; }
   .panel canvas { height: 260px; }
 }
-@media (max-width: 700px) { .card p { font-size: 15px; line-height: 1.5; } }
 @media (max-width: 640px) {
   .bar nav { flex: 1; justify-content: space-between; }
   .bar a { padding: 0 clamp(6px, 2.6vw, 14px); font-size: 14px; }
