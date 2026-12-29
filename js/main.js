@@ -156,9 +156,9 @@
     hero: { cell: calm ? heroCell() : 150, blob: 5.5, speed: 0 },
     about: { cell: closeUp(), blob: 5.5 / ZOOM, speed: 0 },
     projects: { cell: closeUp(), blob: 5.5 / ZOOM, speed: 0 },
-    foot: { cell: heroCell(), blob: 3.6, time: 20, sample: (f, x, y) => { // fuller towards the sides, and a light row on top to stay apart from the CV
+    foot: { cell: heroCell(), blob: 3.6, time: 20, sample: (f, x, y) => { // a light row on top keeps it apart from the CV
       const top = y <= f.first + (f.top < -f.size / 2 ? 1 : 0);
-      return top ? -1 : noise(x / f.blob + 20, y / f.blob + 20, f.time) + 0.16 * (Math.abs(x) / f.halfX) - 0.1;
+      return top ? -1 : noise(x / f.blob + 20, y / f.blob + 20, f.time);
     } },
     thesis: { sample: thesis, time: 10 },
     viewing: { sample: viewing, time: calm ? 1.5 : 0 },
