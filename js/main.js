@@ -285,9 +285,9 @@
   const bar = $(".bar"), page = new Map();
   let nav = 0, view = 0, slack = 0; // height of the menu, room below it, and how far the CV track runs
   const locate = el => { const r = el.getBoundingClientRect(); page.set(el, { top: r.top + scrollY, height: r.height }); };
-  // The cards follow the scroll softly, a third of a second behind, so they glide even when the page moves fast.
+  // The cards follow the scroll softly, a little behind, so they glide even when the page moves fast.
   const glide = dt => {
-    const k = 1 - Math.exp(-dt / 0.17);
+    const k = 1 - Math.exp(-dt / 0.22);
     for (const s of slides) {
       if (s.jump) { s.mid = s.x = s.goal; s.jump = false; } else if (s.x === s.goal) continue;
       s.mid += (s.goal - s.mid) * k;
@@ -301,7 +301,8 @@
   // Home, About and Projects share one grid and one noise, so nothing breaks where they meet. About takes over the close-up cells
   // of Home, zooms out from its top to its end, around a fixed cell, and hands Projects the size Home has at rest.
   let zoomEnd = 1; // px scrolled inside About when the zoom is over
-  // The cards slide in from their side as their section arrives, and back out to it as the section leaves: About from the right, Projects from the left.
+  // The cards cross the screen: they slide in from one side as their section arrives, stay still, and slide out to the other as it leaves.
+  // About goes from right to left, Projects from left to right. side: where they come from, 1 is the right.
   const slides = [{ section: about, cards: $$(".about .sheet"), side: 1 }, { section: projects, cards: $$(".projects .card"), side: -1 }];
   const joinFields = () => {
     const screen = fields.hero.canvas.clientHeight, { height } = page.get(about), dpr = Field.ratio();
@@ -318,9 +319,12 @@
     [hero, about, projects, research, resume].forEach(locate);
     for (const w of words) w.top = w.el.getBoundingClientRect().top + scrollY;
     for (const s of slides) {
-      const away = Math.max(...s.cards.map(el => (s.side > 0 ? root.clientWidth - el.offsetLeft : el.offsetLeft + el.offsetWidth))); // far enough to be gone
-      if (away !== s.away) s.jump = true; // after a load or a new width they are simply there
-      s.away = away;
+      const wide = root.clientWidth, first = Math.min(...s.cards.map(el => el.offsetLeft)), last = Math.max(...s.cards.map(el => el.offsetLeft + el.offsetWidth));
+      const enter = s.side > 0 ? wide - first : last; // px to be gone on the side they come from
+      const leave = Math.min(wide * 0.8, s.side > 0 ? last : wide - first); // on the other side the page carries them off the top before they are all the way out
+      const room = s.side > 0 ? first : wide - last; // free space on the way out. Without it (phones) they wait until the text has been read
+      if (enter !== s.enter || leave !== s.leave) s.jump = true; // after a load or a new width they are simply there
+      Object.assign(s, { enter, leave, late: 0.55 + 0.45 * clamp(room / (wide * 0.25)) });
     }
     sizeFields();
     joinFields();
@@ -387,7 +391,8 @@
     for (const s of slides) {
       const { top, height } = page.get(s.section), inside = scrollY + nav - top; // px of the section already under the menu
       const wave = t => (1 - Math.cos(Math.PI * clamp(t))) / 2;
-      s.goal = s.side * s.away * (1 - wave(inside / view + 1) + wave(((inside - height) / view + 0.8) / 0.8)); // away from its place on the way in and on the way out, 0 in between
+      const before = 1 - wave(inside / view + 1), after = wave((inside - height) / (view * s.late) + 1); // 1 when gone, 0 in place
+      s.goal = s.side * (s.enter * before - s.leave * after);
     }
 
     if (!flat.matches) {
