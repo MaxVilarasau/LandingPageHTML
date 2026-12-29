@@ -56,6 +56,7 @@ class Field {
       font: '"JetBrains Mono", ui-monospace, monospace',
       noise: Field.noise,
       depth: 40,                      // where in the noise the centre sits, from top to bottom
+      veil: null,                     // (px, py) => amount taken off the noise there: 0 leaves it, 1 empties it
       span: null,                     // [from, to] px of the canvas to paint, when most of it is off screen
       middle: null,                   // px from the top to the centre cell, when it isn't the middle of the canvas
       sample: null,                   // (field, x, y) => number, to replace the noise. x and y in cells from the centre
@@ -108,9 +109,9 @@ class Field {
 
   value(col, row) {
     const x = col - this.halfX, y = row + this.first;
-    let on = (this.sample ? this.sample(this, x, y) : this.noise(x / this.blob + 40, y / this.blob + this.depth, this.time)) > 0;
+    const px = (this.left + (col + 0.5) * this.size) / this.dpr, py = (this.top + (row + 0.5) * this.size) / this.dpr;
+    let on = (this.sample ? this.sample(this, x, y) : this.noise(x / this.blob + 40, y / this.blob + this.depth, this.time)) > (this.veil ? this.veil(px, py) : 0);
     for (const w of this.waves) {
-      const px = (this.left + (col + 0.5) * this.size) / this.dpr, py = (this.top + (row + 0.5) * this.size) / this.dpr;
       if (Math.abs(Math.hypot(px - w.x, py - w.y) - w.age * 900) < this.px * 1.4) on = !on;
     }
     return on ? 1 : 0;
