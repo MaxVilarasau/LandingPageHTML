@@ -243,7 +243,8 @@
       const on = t.seen && !(opening && t.el.tagName === "H1") && (!t.paper || flat.matches || t.paper.classList.contains("is-on")); // of the two papers, only the one being shown
       if (on && (!t.on || now >= t.next)) {
         const n = t.chars.length; // long titles run through faster, so they settle in about the same time
-        t.on ? flicker(t.chars, 0.35, Math.min(0.03, 0.5 / n)) : flicker(t.chars, 0.8, Math.min(0.04, 0.7 / n));
+        const pace = t.el.tagName === "H1" ? 1 : 0.6; // the name in Home takes its time, the other titles are quicker
+        t.on ? flicker(t.chars, 0.35 * pace, Math.min(0.03, 0.5 / n) * pace) : flicker(t.chars, 0.8 * pace, Math.min(0.04, 0.7 / n) * pace);
         t.next = now + AGAIN;
       }
       t.on = on;
@@ -390,8 +391,9 @@
     for (const s of slides) {
       const { top, height } = page.get(s.section), inside = scrollY + nav - top; // px of the section already under the menu
       const wave = t => (1 - Math.cos(Math.PI * clamp(t))) / 2;
-      // 1 when gone, 0 in place. In place from when the section fills two thirds of the screen until half a screen of it is left
-      const before = 1 - wave((inside / view + 0.95) / 0.6), after = wave(((inside - height) / view + 0.5) / 0.45);
+      // 1 when gone, 0 in place. Coming in and going out each take a fifth of the section's scroll at most, so it is in place for the rest
+      const fifth = (0.2 * (view + height)) / view, into = Math.min(0.65, fifth), away = Math.min(0.5, fifth); // in screens
+      const before = 1 - wave((inside / view + 0.95) / (into - 0.05)), after = wave(((inside - height) / view + away) / (away - 0.05));
       s.goal = s.side * (s.enter * before - s.leave * after);
     }
 
