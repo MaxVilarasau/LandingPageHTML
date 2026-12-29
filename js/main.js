@@ -146,7 +146,8 @@
         const away = Math.max(Math.abs(x) - w / 2, Math.abs(y) - h / 2, 0);
         return n - 0.04 - 0.45 * Math.max(0, 1 - away / 5);
       }
-      const glint = at > 0 && Math.abs(x + y * 0.6 - (((f.time * 26) % 130) - 26)) < 0.9; // a thin shine crosses now and then
+      const line = x + y * 0.6, asked = (f.time - f.shine + 256) % 256; // asked: time since the last click on it
+      const glint = at > 0 && (Math.abs(line - (((f.time * 26) % 130) - 26)) < 0.9 || (asked < 2 && Math.abs(line - (asked * 26 - 16)) < 0.9)); // a thin shine crosses now and then, and once more on every click
       const clear = calm ? 1 : smooth(clamp((((f.time - f.since + 256) % 256) - 0.1) / 0.8)); // surfaces when its panel arrives
       return n * (1 - clear) + (glint ? -1 : at) * clear * 0.4;
     };
@@ -168,7 +169,7 @@
   };
   const fields = {};
   const all = $$("[data-field]").map(canvas => {
-    const name = canvas.dataset.field, field = (fields[name] = new Field(canvas, { since: 0, ...setup[name] }));
+    const name = canvas.dataset.field, field = (fields[name] = new Field(canvas, { since: 0, shine: NaN, ...setup[name] }));
     field.seen = false;
     return field;
   });
@@ -399,6 +400,7 @@
     eye.shut = 0;
     eye.rest = Math.max(eye.rest, 0.6); // it doesn't start a new look with the lid down
   });
+  for (const n of ["fine", "mid", "wide"]) fields[n].canvas.addEventListener("click", () => { if (!paused) fields[n].shine = fields[n].time; });
   // Madrid time with seconds. The offset follows summer time by itself: GMT+1 in winter, GMT+2 in summer.
   const madrid = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Europe/Madrid", timeZoneName: "shortOffset" });
   const tell = () => { $("#clock").textContent = madrid.format(new Date()); setTimeout(tell, 1000 - (Date.now() % 1000)); };
@@ -423,6 +425,7 @@
     for (const [f, section] of tall) { const y = page.get(section).top - scrollY; f.span = [-y - 1, innerHeight - y + 1]; } // tall canvases paint only what shows
     const still = paused && intro === 1 && !stale; // nothing moves: paint only a wave, if there is one
     for (const f of all) if (!f.seen) f.waves.length = 0; else if (!still || f.waves.length) f.draw(dt, paused);
+    for (const n of ["fine", "mid", "wide"]) if (fields[n].time - fields[n].shine > 2) fields[n].shine = NaN;
     stale = false;
   };
 

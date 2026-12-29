@@ -44,33 +44,7 @@ function makeNoise(seed) {
 class Field {
   static noise = makeNoise(1);
   static colors = ["#ffffff", "#283237"]; // the two colourings: a cell takes one, its cross the other
-  static stamps = new Map();              // finished cells by size, shared by every field
   static ratio() { return Math.min(devicePixelRatio || 1, 2); }
-
-  // One cell: the ground and the † of JetBrains Mono, which is two bars. Drawn as shapes, it needs no font and keeps its proportions at any size.
-  static cell(g, v, x, y, s) {
-    g.fillStyle = Field.colors[v];
-    g.fillRect(x, y, s, s);
-    g.fillStyle = Field.colors[1 - v];
-    g.fillRect(x + s * 0.4676, y + s * 0.1956, s * 0.0648, s * 0.5642);
-    g.fillRect(x + s * 0.3662, y + s * 0.33, s * 0.2676, s * 0.0588);
-  }
-
-  // Draws each cell once per size. After this, painting one is an image copy. Very large cells are few, so they are painted directly.
-  static stamp(size) {
-    if (size > 180) return null;
-    let pair = Field.stamps.get(size);
-    if (!pair) {
-      pair = [0, 1].map(v => {
-        const image = document.createElement("canvas");
-        image.width = image.height = size;
-        Field.cell(image.getContext("2d", { alpha: false }), v, 0, 0, size);
-        return image;
-      });
-      Field.stamps.set(size, pair);
-    }
-    return pair;
-  }
 
   constructor(canvas, options) {
     this.canvas = canvas;
@@ -108,7 +82,6 @@ class Field {
     if (w !== canvas.width) canvas.width = w;
     if (h !== canvas.height) canvas.height = h;
     this.size = size;
-    this.tiles = Field.stamp(size);
     this.dpr = dpr;
     this.px = size / dpr;
     // One cell always sits on the centre, so changing the cell size zooms from the middle.
@@ -152,7 +125,7 @@ class Field {
   draw(seconds, frozen) {
     if (!frozen) this.time = (this.time + seconds * this.speed) % 256;
     if (this.waves.length) this.waves = this.waves.filter(w => (w.age += seconds) < 2.4);
-    const { cols, rows, size, left, top, shown, tiles, ctx, span, dpr } = this;
+    const { cols, rows, size, left, top, shown, span, dpr } = this, flipped = [[], []];
     const from = span ? Math.max(0, Math.floor((span[0] * dpr - top) / size)) : 0;
     const to = span ? Math.min(rows - 1, Math.floor((span[1] * dpr - top) / size)) : rows - 1;
     for (let row = from, i = from * cols; row <= to; row++) {
@@ -160,9 +133,25 @@ class Field {
         const v = this.value(col, row);
         if (v === shown[i]) continue;
         shown[i] = v;
-        if (tiles) ctx.drawImage(tiles[v], left + col * size, top + row * size);
-        else Field.cell(ctx, v, left + col * size, top + row * size, size);
+        flipped[v].push(left + col * size, top + row * size);
       }
+    }
+    const [light, dark] = Field.colors;
+    this.paint(flipped[0], light, dark);
+    this.paint(flipped[1], dark, light);
+  }
+
+  // Cells of one colouring, as x, y pairs. The sign is the † of JetBrains Mono, which is two bars. Drawn as shapes, it needs no font
+  // and keeps its proportions at any size.
+  paint(cells, ground, sign) {
+    if (!cells.length) return;
+    const { ctx, size: s } = this;
+    ctx.fillStyle = ground;
+    for (let i = 0; i < cells.length; i += 2) ctx.fillRect(cells[i], cells[i + 1], s, s);
+    ctx.fillStyle = sign;
+    for (let i = 0; i < cells.length; i += 2) {
+      ctx.fillRect(cells[i] + s * 0.4676, cells[i + 1] + s * 0.1956, s * 0.0648, s * 0.5642);
+      ctx.fillRect(cells[i] + s * 0.3662, cells[i + 1] + s * 0.33, s * 0.2676, s * 0.0588);
     }
   }
 }
