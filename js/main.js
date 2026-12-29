@@ -289,6 +289,8 @@
   // Home, About and Projects share one grid and one noise, so nothing breaks where they meet. About takes over the close-up cells
   // of Home, zooms out from its top to its end, around a fixed cell, and hands Projects the size Home has at rest.
   let zoomEnd = 1; // px scrolled inside About when the zoom is over
+  const sheets = $$(".about .sheet");
+  let drift = 0; // px the About cards move towards the centre at most
   const joinFields = () => {
     const screen = fields.hero.canvas.clientHeight, { height } = page.get(about), dpr = Field.ratio();
     zoomEnd = Math.max(1, height - screen * 1.06); // just before Projects shows
@@ -303,6 +305,7 @@
     resume.style.height = flat.matches ? "" : view + Math.max(0, slack) + "px";
     [hero, about, projects, research, resume].forEach(locate);
     for (const w of words) w.top = w.el.getBoundingClientRect().top + scrollY;
+    drift = calm ? 0 : Math.max(0, Math.min(innerWidth * 0.045, Math.min(...sheets.map(el => el.offsetLeft)) - 24)); // none where the text already fills the width
     sizeFields();
     joinFields();
     lastY = -1;
@@ -344,7 +347,9 @@
     heroSize();
     if (!calm) [-14, 8, -22].forEach((d, i) => (lines[i].style.transform = `translateX(${d * heroP}%)`));
 
-    const far = clamp((scrollY + nav - page.get(about).top) / zoomEnd);
+    const inside = scrollY + nav - page.get(about).top, far = clamp(inside / zoomEnd);
+    const pass = clamp((inside + view) / (zoomEnd + view)); // 0 as About comes in, 1 just before Projects does
+    for (const el of sheets) el.style.transform = drift ? `translateX(${(-drift * (1 - Math.cos(2 * Math.PI * pass))) / 2}px)` : "";
     fields.about.blob = (5.5 / ZOOM) * ZOOM ** far;
     setCell(fields.about, closeUp() / ZOOM ** far);
 
