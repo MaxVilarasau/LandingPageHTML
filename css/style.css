@@ -108,7 +108,6 @@ footer { --bg: #ffffff; --fg: #283237; position: relative; padding: clamp(72px, 
 .foot__name { font-weight: 800; font-size: clamp(1.8rem, 5vw, 4rem); letter-spacing: -.05em; line-height: 1.1; }
 .foot p:nth-child(2) { display: grid; justify-items: end; }
 .foot p:nth-child(2) a { padding: 6px 0; font-weight: 600; }
-blockquote { margin: 8px 0 0; font-style: italic; }
 
 /* Short laptop windows: tighten the research scene so both papers fit */
 @media (max-height: 820px) {
