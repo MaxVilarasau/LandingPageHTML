@@ -57,11 +57,11 @@ h1 { flex: 1 0 100%; font-size: min(16.2vw, 20.5vh, 19rem); letter-spacing: -.05
 .line + .line { margin-top: -.02em; }
 
 /* About: dark cards on the right (Projects has them on the left) over the same field, which zooms out as you scroll through */
-.about, .projects { position: relative; display: grid; align-content: start; align-items: start; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.about, .projects { position: relative; overflow-x: clip; display: grid; align-content: start; align-items: start; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .about { justify-items: end; min-height: 140vh; min-height: calc((100svh - var(--nav)) * 1.45); padding: clamp(32px, 7vh, 96px) var(--pad) clamp(56px, 12vh, 140px); }
 .about .fill { top: -1px; height: calc(100% + 2px); } /* covers the hairline where it meets Home and Projects */
 .sheet { --bg: #283237; --fg: #ffffff; position: relative; padding: clamp(20px, 3vw, 48px); background: var(--bg); color: var(--fg); }
-.about .sheet, .projects .card { will-change: transform; } /* they sway a little to the side and back while scrolling */
+.about .sheet, .projects .card { will-change: transform; } /* they slide in and out while scrolling */
 .projects h2 { justify-self: start; }
 .about__text { display: grid; gap: 1.5em; max-width: 50rem; font-size: clamp(1.1rem, 1.65vw, 1.65rem); line-height: 1.5; }
 .lead { font-size: 1.5em; font-weight: 700; letter-spacing: -.03em; line-height: 1.2; }
