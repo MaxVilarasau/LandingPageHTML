@@ -105,7 +105,8 @@ dd { font-size: 15.5px; line-height: 1.5; max-width: 34rem; }
 /* Footer */
 footer { --bg: #ffffff; --fg: #283237; position: relative; padding: clamp(72px, 8vw, 128px) var(--pad); background: var(--bg); color: var(--fg); } /* always white, so it stands apart from the resume */
 .foot { --bg: #283237; --fg: #ffffff; position: relative; width: fit-content; margin: 0 0 0 auto; color: var(--fg); padding: clamp(20px, 2.6vw, 40px) clamp(16px, 3.4vw, 56px); background: var(--bg); display: grid; justify-items: end; gap: 14px; text-align: right; }
-.foot__name { font-weight: 800; font-size: clamp(1.8rem, 5vw, 4rem); letter-spacing: -.05em; line-height: 1.1; }
+.foot__name { font-weight: 800; font-size: clamp(1.8rem, 5vw, 4rem); letter-spacing: -.05em; line-height: 1; }
+.foot__name .word { display: block; } /* one word per line */
 .foot p:nth-child(2) { display: grid; justify-items: end; }
 .foot p:nth-child(2) a { padding: 6px 0; font-weight: 600; }
 
