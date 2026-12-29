@@ -207,18 +207,19 @@
   // One entry per title that is glitching now. The frame loop steps them all, every 110 ms.
   const running = new Map();
   const settle = s => { s.textContent = s.dataset.c; s.classList.remove("inv"); };
-  const flicker = (chars, length, delay) => {
+  const flicker = (chars, length) => { // the letters settle from left to right, the last one exactly `length` ms from now
     if (calm || paused) return;
     const start = performance.now();
-    running.set(chars, { next: start, left: chars.map((s, i) => ({ s, end: start + (length + i * delay) * 1000 })) });
+    running.set(chars, { next: start, left: chars.map((s, i) => ({ s, end: start + length * (chars.length > 1 ? 0.5 + (0.5 * i) / (chars.length - 1) : 1) })) });
   };
   const flickering = () => {
     const now = performance.now();
     for (const [chars, run] of running) {
-      if (now < run.next) continue;
-      run.next = now + 110;
+      const step = now >= run.next;
+      if (step) run.next = now + 110;
       run.left = run.left.filter(({ s, end }) => {
-        if (now > end) { settle(s); return false; }
+        if (now >= end) { settle(s); return false; }
+        if (!step) return true;
         if (s.textContent !== SIGN) s.textContent = SIGN;
         s.classList.toggle("inv", Math.random() < 0.5);
         return true;
@@ -242,9 +243,8 @@
     for (const t of titles) {
       const on = t.seen && !(opening && t.el.tagName === "H1") && (!t.paper || flat.matches || t.paper.classList.contains("is-on")); // of the two papers, only the one being shown
       if (on && (!t.on || now >= t.next)) {
-        const n = t.chars.length; // long titles run through faster, so they settle in about the same time
-        const pace = t.el.tagName === "H1" ? 1 : 0.6; // the name in Home takes its time, the other titles are quicker
-        t.on ? flicker(t.chars, 0.35 * pace, Math.min(0.03, 0.5 / n) * pace) : flicker(t.chars, 0.8 * pace, Math.min(0.04, 0.7 / n) * pace);
+        const [first, again] = t.el.tagName === "H1" ? [2500, 1250] : [500, 250]; // the name in Home takes its time
+        flicker(t.chars, t.on ? again : first);
         t.next = now + AGAIN;
       }
       t.on = on;
