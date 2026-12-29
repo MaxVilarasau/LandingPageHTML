@@ -56,6 +56,7 @@ class Field {
       font: '"JetBrains Mono", ui-monospace, monospace',
       noise: Field.noise,
       depth: 40,                      // where in the noise the centre sits, from top to bottom
+      span: null,                     // [from, to] px of the canvas to paint, when most of it is off screen
       middle: null,                   // px from the top to the centre cell, when it isn't the middle of the canvas
       sample: null,                   // (field, x, y) => number, to replace the noise. x and y in cells from the centre
     }, options);
@@ -124,7 +125,9 @@ class Field {
   draw(seconds, frozen) {
     if (!frozen) this.time = (this.time + seconds * this.speed) % 256;
     this.waves = this.waves.filter(w => (w.age += seconds) < 2.4);
-    for (let row = 0, i = 0; row < this.rows; row++) {
+    const line = y => Math.floor((y * this.dpr - this.top) / this.size);
+    const from = this.span ? Math.max(0, line(this.span[0])) : 0, to = this.span ? Math.min(this.rows - 1, line(this.span[1])) : this.rows - 1;
+    for (let row = from, i = from * this.cols; row <= to; row++) {
       for (let col = 0; col < this.cols; col++, i++) {
         const v = this.value(col, row);
         if (v === this.shown[i]) continue;

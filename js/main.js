@@ -11,7 +11,7 @@
 
   /* ---------- fields ---------- */
   const heroCell = () => (innerWidth < 600 ? 22 : innerWidth < 1400 ? 28 : 32);
-  // Home ends close up, About stays there, and Projects starts from there: one field across the three, with one clock.
+  // Home ends close up, About starts there and zooms out at its end, and Projects stays small: one field across the three, with one clock.
   const ZOOM = 4.2, closeUp = () => heroCell() * ZOOM;
   const baseCell = () => Math.max(12, Math.round(innerWidth / 110));
 
@@ -155,7 +155,7 @@
   const setup = {
     hero: { cell: calm ? heroCell() : 150, blob: 5.5, speed: 0 },
     about: { cell: closeUp(), blob: 5.5 / ZOOM, speed: 0 },
-    projects: { cell: closeUp(), blob: 5.5 / ZOOM, speed: 0 },
+    projects: { cell: baseCell(), blob: 4.4, speed: 0 },
     foot: { cell: heroCell(), blob: 3.6, time: 20, sample: (f, x, y) => { // a light row on top keeps it apart from the CV
       const top = y <= f.first + (f.top < -f.size / 2 ? 1 : 0);
       return top ? -1 : noise(x / f.blob + 20, y / f.blob + 20, f.time);
@@ -223,7 +223,7 @@
   };
   const glitch = now => {
     for (const t of titles) {
-      const on = t.seen && (!t.paper || flat.matches || t.paper.classList.contains("is-on")); // of the two papers, only the one being shown
+      const on = t.seen && !(t.el.tagName === "H1" && root.classList.contains("is-opening")) && (!t.paper || flat.matches || t.paper.classList.contains("is-on")); // of the two papers, only the one being shown
       if (on && (!t.on || now >= t.next)) {
         const n = t.chars.length; // long titles run through faster, so they settle in about the same time
         t.on ? flicker(t.chars, 0.35, Math.min(0.03, 0.5 / n)) : flicker(t.chars, 0.8, Math.min(0.04, 0.7 / n));
@@ -256,23 +256,30 @@
   }));
 
   const toned = $$("[data-tone]"), lines = $$(".line"), papers = $$(".paper");
-  const hero = $(".hero"), projects = $(".projects"), research = $(".research"), resume = $(".resume"), track = $(".track");
+  const hero = $(".hero"), about = $(".about"), research = $(".research"), resume = $(".resume"), track = $(".track");
+  const OPENING = 5, NAME_AT = 2; // seconds: how long the opening zoom takes, and when the name comes in
   let intro = calm ? 1 : 0, heroP = 0, lastY = -1, shownPaper = 0;
 
   // How far a pinned section has been scrolled, 0 to 1. Scenes start below the menu.
   const bar = $(".bar"), view = () => innerHeight - bar.offsetHeight;
   const through = el => { const r = el.getBoundingClientRect(); return clamp((bar.offsetHeight - r.top) / Math.max(1, r.height - view())); };
   const overflow = () => track.scrollWidth - innerWidth;
-  // Lines up the cells and the noise of Home, About and Projects, so nothing breaks where they meet.
+  // Home, About and Projects share one grid and one noise, so nothing breaks where they meet. About takes over the close-up cells
+  // of Home, zooms out after its text, around a fixed cell, and hands the small ones to Projects.
+  const zoom = { from: 0, to: 1 };
   const joinFields = () => {
-    const box = $(".about"), up = fields.hero.canvas.clientHeight / 2, down = fields.projects.canvas.clientHeight / 2;
-    box.style.height = "";
-    fields.about.middle = 1 - up; // counts its rows from the centre of Home. The canvas starts 1px early, to hide the seam
+    const box = $(".about"), text = $(".about__text"), screen = fields.hero.canvas.clientHeight, height = box.getBoundingClientRect().height;
+    zoom.from = Math.max(0, text.offsetTop + text.offsetHeight - screen); // the end of the text is on screen
+    zoom.to = Math.max(zoom.from + 1, height - screen * 1.15); // just before Projects shows
     setCell(fields.about, closeUp());
-    const { px, blob } = fields.about, rows = Math.ceil((up + box.getBoundingClientRect().height + down) / px - 0.01);
-    box.style.height = rows * px - up - down + "px"; // a whole number of rows from the centre of Home to the centre of Projects
-    fields.projects.depth = fields.hero.depth + rows / blob;
+    const { px } = fields.about, row = Math.round(((zoom.from + zoom.to) / 2 + screen) / px); // counted from the centre of Home
+    const centre = row * px - screen / 2; // px below the top of About
+    fields.about.middle = centre + 1; // the canvas starts 1px early, to hide the seam
+    fields.projects.middle = centre - height;
+    fields.about.depth = fields.projects.depth = fields.hero.depth + (row * ZOOM) / 5.5;
+    setCell(fields.projects, baseCell());
     fields.about.layout(true);
+    fields.projects.layout(true);
   };
   const measure = () => {
     resume.style.height = flat.matches ? "" : view() + Math.max(0, overflow()) + "px";
@@ -281,10 +288,13 @@
     lastY = -1;
   };
   const heroSize = () => {
-    const from = 150, to = heroCell(), k = 1 - (1 - intro) ** 4 * (1 - heroP); // scrolling away finishes the opening zoom, so the cells always meet About at the same size
-    const cell = (from + (to - from) * k) * (1 + heroP * (ZOOM - 1));
+    const from = 150, to = heroCell(), k = 1 - (1 - intro) ** 2 * (1 - heroP); // scrolling away finishes the opening zoom, so the cells always meet About at the same size
+    const cell = from * (to / from) ** k * (1 + heroP * (ZOOM - 1));
     fields.hero.blob = Math.max(0.4, (5.5 * to) / cell); // the noise stays put while cells grow, so the picture gets coarser
-    fields.hero.cell = cell;
+    // Cells are whole pixels. While the opening zoom runs, the canvas is stretched by the missing fraction, so it glides instead of stepping.
+    const { dpr, canvas } = fields.hero, whole = Math.floor(cell * dpr) / dpr, gliding = intro < 1 && heroP < 1;
+    fields.hero.cell = gliding ? whole : cell;
+    canvas.style.transform = gliding ? `scale(${cell / whole})` : "";
     fields.hero.layout();
   };
   const places = [["#home", ".hero"], ['[href="#about"]', ".about"], ['[href="#projects"]', ".projects"], ['[href="#research"]', ".research"], ['[href="#cv"]', ".resume"]].map(([l, s]) => [$(".bar " + l), $(s)]);
@@ -302,9 +312,9 @@
     heroSize();
     if (!calm) [-14, 8, -22].forEach((d, i) => (lines[i].style.transform = `translateX(${d * heroP}%)`));
 
-    const near = 1 - through(projects); // starts close up and zooms out as you scroll
-    fields.projects.blob = 4.4 * (fields.about.blob / 4.4) ** near;
-    setCell(fields.projects, baseCell() * (closeUp() / baseCell()) ** near);
+    const far = clamp((bar.offsetHeight - about.getBoundingClientRect().top - zoom.from) / (zoom.to - zoom.from));
+    fields.about.blob = (5.5 / ZOOM) * ((4.4 * ZOOM) / 5.5) ** far;
+    setCell(fields.about, closeUp() * (baseCell() / closeUp()) ** far);
 
     if (!flat.matches) {
       const r = through(research) * 2;
@@ -357,13 +367,15 @@
     const dt = clamp((now - last) / 1000, 0, 0.05);
     last = now;
     lenis?.raf(now);
-    if (intro < 1) { intro = Math.min(1, intro + dt / 1.8); heroSize(); }
+    if (intro < 1) { intro = Math.min(1, intro + dt / OPENING); heroSize(); }
     onScroll();
+    if (root.classList.contains("is-opening") && (intro * OPENING >= NAME_AT || heroP > 0.02)) root.classList.remove("is-opening"); // the name comes in, or at once if you scroll
     glitch(now);
     if (!paused && fields.thesis.seen && (market.t += dt) > RUN) Object.assign(market, { price: newMarket(), t: 0 });
     if (!paused && fields.viewing.seen) animateEye(dt, (fields.viewing.time / 0.6) % CYCLE);
     if (!paused) clock = (clock + dt * 0.6) % 256;
     for (const f of joined) f.time = clock;
+    for (const f of [fields.about, fields.projects]) if (f.seen) { const y = f.canvas.getBoundingClientRect().top; f.span = [-y, innerHeight - y]; } // tall canvases paint only what shows
     for (const f of all) f.seen ? f.draw(dt, paused) : (f.waves.length = 0);
   };
 
