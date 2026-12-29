@@ -172,7 +172,13 @@
     field.seen = false;
     return field;
   });
-  const watcher = new IntersectionObserver(list => list.forEach(e => { const f = all.find(f => f.canvas === e.target); if (e.isIntersecting && !f.seen) { f.since = f.time; if (f === fields.thesis && !calm) market.t = 0; } f.seen = e.isIntersecting; })); // scenes start over when they come into view
+  let stale = true; // something changed that a paused page still has to paint once
+  const watcher = new IntersectionObserver(list => list.forEach(e => { // scenes start over when they come into view
+    const f = all.find(f => f.canvas === e.target);
+    if (e.isIntersecting && !f.seen) { f.since = f.time; if (f === fields.thesis && !calm) market.t = 0; }
+    f.seen = e.isIntersecting;
+    stale = true;
+  }));
   all.forEach(f => watcher.observe(f.canvas));
 
   const setCell = (f, cell) => { f.cell = cell; f.layout(); };
@@ -181,7 +187,6 @@
     setCell(fields.foot, heroCell());
     for (const n of ["fine", "mid", "wide"]) setCell(fields[n], flat.matches ? 11 : fields[n].canvas.clientWidth / 26);
   };
-  document.fonts.load('500 20px "JetBrains Mono"', SIGN).then(() => all.forEach(f => f.layout(true)), () => {});
 
   /* ---------- letters that flicker through the sign in both colourings ---------- */
   const split = el => {
@@ -197,17 +202,27 @@
     if (!el.closest("h1")) { const sr = document.createElement("span"); sr.className = "sr"; sr.textContent = text; el.prepend(sr); } // screen readers get the plain words
     return chars;
   };
-  const flicker = (chars, length = 0.6, delay = 0.04) => {
-    if (calm || paused || !chars) return;
-    chars.forEach((s, i) => {
-      clearInterval(s.timer);
-      const end = performance.now() + (length + i * delay) * 1000;
-      const step = () => {
-        if (performance.now() > end) { clearInterval(s.timer); s.textContent = s.dataset.c; s.classList.remove("inv"); } else { s.textContent = SIGN; s.classList.toggle("inv", Math.random() < 0.5); }
-      };
-      s.timer = setInterval(step, 110);
-      step();
-    });
+  // One entry per title that is glitching now. The frame loop steps them all, every 110 ms.
+  const running = new Map();
+  const settle = s => { s.textContent = s.dataset.c; s.classList.remove("inv"); };
+  const flicker = (chars, length, delay) => {
+    if (calm || paused) return;
+    const start = performance.now();
+    running.set(chars, { next: start, left: chars.map((s, i) => ({ s, end: start + (length + i * delay) * 1000 })) });
+  };
+  const flickering = () => {
+    const now = performance.now();
+    for (const [chars, run] of running) {
+      if (now < run.next) continue;
+      run.next = now + 110;
+      run.left = run.left.filter(({ s, end }) => {
+        if (now > end) { settle(s); return false; }
+        if (s.textContent !== SIGN) s.textContent = SIGN;
+        s.classList.toggle("inv", Math.random() < 0.5);
+        return true;
+      });
+      if (!run.left.length) running.delete(chars);
+    }
   };
   // Every title glitches each time it comes on screen, then every few seconds while it stays there.
   const AGAIN = 7000;
@@ -223,7 +238,7 @@
   };
   const glitch = now => {
     for (const t of titles) {
-      const on = t.seen && !(t.el.tagName === "H1" && root.classList.contains("is-opening")) && (!t.paper || flat.matches || t.paper.classList.contains("is-on")); // of the two papers, only the one being shown
+      const on = t.seen && !(opening && t.el.tagName === "H1") && (!t.paper || flat.matches || t.paper.classList.contains("is-on")); // of the two papers, only the one being shown
       if (on && (!t.on || now >= t.next)) {
         const n = t.chars.length; // long titles run through faster, so they settle in about the same time
         t.on ? flicker(t.chars, 0.35, Math.min(0.03, 0.5 / n)) : flicker(t.chars, 0.8, Math.min(0.04, 0.7 / n));
@@ -231,6 +246,7 @@
       }
       t.on = on;
     }
+    if (running.size) flickering();
   };
 
   $$("[data-words]").forEach(p => [...p.childNodes].forEach(node => {
@@ -242,79 +258,92 @@
       return s;
     }));
   }));
-  const words = calm ? [] : $$(".w");
+  const words = calm ? [] : $$(".w").map(el => ({ el, top: 0, dim: false }));
 
   /* ---------- scrolling ---------- */
   const lenis = calm || !window.Lenis ? null : new Lenis({ lerp: 0.09 });
   // Menu clicks travel at a pace that lets the scenes on the way play: the farther, the longer, with a gentle start and end.
   const go = y => (lenis ? lenis.scrollTo(y, { duration: clamp(Math.abs(y - scrollY) / 850, 1.4, 3.6), easing: t => (1 - Math.cos(Math.PI * t)) / 2 }) : scrollTo(0, y));
+  const newTab = e => e.ctrlKey || e.metaKey || e.shiftKey;
   $$('a[href^="#"]').forEach(a => a.addEventListener("click", e => {
+    if (newTab(e)) return;
     const target = $(a.getAttribute("href"));
     e.preventDefault();
-    go(target.getBoundingClientRect().top + scrollY - $(".bar").offsetHeight);
+    go(target.getBoundingClientRect().top + scrollY - bar.offsetHeight);
     history.replaceState(null, "", a.getAttribute("href"));
     target.tabIndex = -1; target.style.outline = "none"; target.focus({ preventScroll: true });
   }));
 
-  const toned = $$("[data-tone]"), lines = $$(".line"), papers = $$(".paper");
-  const hero = $(".hero"), about = $(".about"), research = $(".research"), resume = $(".resume"), track = $(".track");
+  const lines = $$(".line"), papers = $$(".paper");
+  const hero = $(".hero"), about = $(".about"), projects = $(".projects"), research = $(".research"), resume = $(".resume"), track = $(".track");
   const OPENING = 5, NAME_AT = 2, SPREAD = [0.5, 3]; // seconds: how long the opening zoom takes, when the name comes in, and when the dark squares spread
-  let intro = calm ? 1 : 0, heroP = 0, lastY = -1, shownPaper = 0;
+  let intro = calm ? 1 : 0, opening = !calm, heroP = 0, lastY = -1, shownPaper = 0;
 
+  // Where everything is on the page. Read once per layout, so scrolling never has to ask the browser again.
+  const bar = $(".bar"), page = new Map();
+  let nav = 0, view = 0, slack = 0; // height of the menu, room below it, and how far the CV track runs
+  const locate = el => { const r = el.getBoundingClientRect(); page.set(el, { top: r.top + scrollY, height: r.height }); };
   // How far a pinned section has been scrolled, 0 to 1. Scenes start below the menu.
-  const bar = $(".bar"), view = () => innerHeight - bar.offsetHeight;
-  const through = el => { const r = el.getBoundingClientRect(); return clamp((bar.offsetHeight - r.top) / Math.max(1, r.height - view())); };
-  const overflow = () => track.scrollWidth - innerWidth;
+  const through = el => { const { top, height } = page.get(el); return clamp((scrollY + nav - top) / Math.max(1, height - view)); };
   // Home, About and Projects share one grid and one noise, so nothing breaks where they meet. About takes over the close-up cells
   // of Home, zooms out from its top to its end, around a fixed cell, and hands Projects the size Home has at rest.
   let zoomEnd = 1; // px scrolled inside About when the zoom is over
   const joinFields = () => {
-    const box = $(".about"), screen = fields.hero.canvas.clientHeight, height = box.getBoundingClientRect().height;
+    const screen = fields.hero.canvas.clientHeight, { height } = page.get(about), dpr = Field.ratio();
     zoomEnd = Math.max(1, height - screen * 1.06); // just before Projects shows
-    setCell(fields.about, closeUp());
-    const { px } = fields.about, row = Math.round((zoomEnd / 2 + screen) / px); // counted from the centre of Home
-    const centre = row * px - screen / 2; // px below the top of About
-    fields.about.middle = centre + 1; // the canvas starts 1px early, to hide the seam
-    fields.projects.middle = centre - height;
-    fields.about.depth = fields.projects.depth = fields.hero.depth + (row * ZOOM) / 5.5;
+    const px = Math.round(closeUp() * dpr) / dpr, row = Math.round((zoomEnd / 2 + screen) / px); // counted from the centre of Home
+    const centre = row * px - screen / 2, depth = fields.hero.depth + (row * ZOOM) / 5.5; // centre: px below the top of About
+    fields.about.place(centre + 1, depth); // the canvas starts 1px early, to hide the seam. Its cells are sized while scrolling
+    fields.projects.place(centre - height, depth);
     setCell(fields.projects, heroCell()); // the same size as Home at rest
-    fields.about.layout(true);
-    fields.projects.layout(true);
   };
   const measure = () => {
-    resume.style.height = flat.matches ? "" : view() + Math.max(0, overflow()) + "px";
+    nav = bar.offsetHeight; view = innerHeight - nav; slack = track.scrollWidth - innerWidth;
+    resume.style.height = flat.matches ? "" : view + Math.max(0, slack) + "px";
+    [hero, about, projects, research, resume].forEach(locate);
+    for (const w of words) w.top = w.el.getBoundingClientRect().top + scrollY;
     sizeFields();
     joinFields();
     lastY = -1;
   };
+  // A grid sits on whole pixels, so its centre can miss the middle of the canvas by up to half a pixel, a different half for each cell size.
+  const miss = (length, size) => { const edge = length / 2 - size * (Math.ceil(length / size / 2) + 0.5); return Math.round(edge) - edge; };
   const heroSize = () => {
-    const from = closest(), to = heroCell(), k = 1 - (1 - intro) ** 2.4 * (1 - heroP); // scrolling away finishes the opening zoom, so the cells always meet About at the same size
+    const f = fields.hero, { dpr } = f, { width, height, style } = f.canvas, gliding = intro < 1 && heroP < 1;
+    const rest = Math.round(heroCell() * dpr); // cell at the end of the opening, in device pixels
+    const from = closest(), to = gliding && !heroP ? rest / dpr : heroCell(), k = 1 - (1 - intro) ** 2.4 * (1 - heroP); // scrolling away finishes the opening zoom, so the cells always meet About at the same size
     const cell = from * (to / from) ** k * (1 + heroP * (ZOOM - 1));
-    fields.hero.blob = 5.5 / (1 + heroP * (ZOOM - 1)); // the opening pulls back from the picture. Scrolling keeps the noise in place while cells grow, so it gets coarser
-    const { clientWidth: w, clientHeight: h } = fields.hero.canvas, spread = clamp((intro * OPENING - SPREAD[0]) / (SPREAD[1] - SPREAD[0]));
-    fields.hero.veil = spread < 1 && heroP < 1 ? (x, y) => Math.max(0, Math.hypot(x - w / 2, y - h / 2) / Math.hypot(w / 2, h / 2) + 0.35 - spread * 1.6) * 3 * (1 - heroP) : null; // dark squares spread from the centre
-    // Cells are whole pixels. While the opening zoom runs, the canvas is stretched by what is missing (3% at most), so it glides instead of stepping.
-    const { dpr, canvas } = fields.hero, step = Math.max(1, Math.floor(cell * dpr * 0.03)), whole = (Math.floor((cell * dpr) / step) * step) / dpr, gliding = intro < 1 && heroP < 1;
-    fields.hero.cell = gliding ? whole : cell;
-    canvas.style.transform = gliding ? `scale(${cell / whole})` : "";
-    fields.hero.layout();
+    f.blob = 5.5 / (1 + heroP * (ZOOM - 1)); // the opening pulls back from the picture. Scrolling keeps the noise in place while cells grow, so it gets coarser
+    const w = width / dpr / 2, h = height / dpr / 2, spread = clamp((intro * OPENING - SPREAD[0]) / (SPREAD[1] - SPREAD[0]));
+    f.veil = spread < 1 && heroP < 1 ? (x, y) => Math.max(0, Math.hypot(x - w, y - h) / Math.hypot(w, h) + 0.35 - spread * 1.6) * 3 * (1 - heroP) : null; // dark squares spread from the centre
+    // Cells are whole pixels. While the opening zoom runs, the canvas is stretched by what is missing (3% at most) and nudged so the
+    // centre stays put, so it glides instead of stepping.
+    if (gliding) {
+      const step = Math.max(1, Math.floor(cell * dpr * 0.03)), whole = Math.floor((cell * dpr) / step) * step, scale = (cell * dpr) / whole;
+      const nudge = length => (miss(length, rest) - miss(length, whole) * scale) / dpr;
+      f.cell = whole / dpr;
+      style.transform = `translate(${nudge(width)}px, ${nudge(height)}px) scale(${scale})`;
+    } else {
+      f.cell = cell;
+      if (style.transform) style.transform = "";
+    }
+    f.layout();
   };
-  const places = [["#home", ".hero"], ['[href="#about"]', ".about"], ['[href="#projects"]', ".projects"], ['[href="#research"]', ".research"], ['[href="#cv"]', ".resume"]].map(([l, s]) => [$(".bar " + l), $(s)]);
+  const places = [["#home", hero], ['[href="#about"]', about], ['[href="#projects"]', projects], ['[href="#research"]', research], ['[href="#cv"]', resume]].map(([link, section]) => [$(".bar " + link), section]);
+  let here = null;
   const onScroll = () => {
     if (scrollY === lastY) return;
     lastY = scrollY;
+    stale = true;
 
-    const here = places.filter(([, s]) => s.getBoundingClientRect().top < innerHeight * 0.5).pop();
-    places.forEach(p => (p === here ? p[0].setAttribute("aria-current", "true") : p[0].removeAttribute("aria-current")));
-
-    const tone = toned.filter(s => s.getBoundingClientRect().top < innerHeight * 0.5).pop()?.dataset.tone || "dark";
-    if (root.dataset.tone !== tone) { root.dataset.tone = tone; $('meta[name="theme-color"]').content = tone === "dark" ? "#283237" : "#ffffff"; }
+    const now = places.filter(([, section]) => page.get(section).top - scrollY < innerHeight * 0.5).pop();
+    if (now !== here) { here?.[0].removeAttribute("aria-current"); now?.[0].setAttribute("aria-current", "true"); here = now; }
 
     heroP = through(hero);
     heroSize();
     if (!calm) [-14, 8, -22].forEach((d, i) => (lines[i].style.transform = `translateX(${d * heroP}%)`));
 
-    const far = clamp((bar.offsetHeight - about.getBoundingClientRect().top) / zoomEnd);
+    const far = clamp((scrollY + nav - page.get(about).top) / zoomEnd);
     fields.about.blob = (5.5 / ZOOM) * ZOOM ** far;
     setCell(fields.about, closeUp() / ZOOM ** far);
 
@@ -324,28 +353,41 @@
       if (active !== shownPaper && !calm && !paused) { if (active) { fields.viewing.time = 0; eye = newEye(); } else market.t = 0; } // each scene starts from its beginning
       shownPaper = active;
       papers.forEach((el, i) => { el.classList.toggle("is-on", i === active); el.style.setProperty("--p", clamp(r - i)); });
-      track.style.transform = `translateX(${-through(resume) * overflow()}px)`;
+      track.style.transform = `translateX(${-through(resume) * slack}px)`;
     }
-    for (const w of words) w.classList.toggle("dim", w.getBoundingClientRect().top > innerHeight * 0.78);
+    for (const w of words) {
+      const dim = w.top - scrollY > innerHeight * 0.78;
+      if (dim !== w.dim) { w.dim = dim; w.el.classList.toggle("dim", dim); }
+    }
   };
   // Tabbing to something off screen in a pinned scene scrolls to where it shows.
   resume.addEventListener("focusin", e => {
     if (flat.matches || e.target === resume) return;
     $(".resume .pin").scrollLeft = 0;
     const x = e.target.closest(".panel").offsetLeft;
-    scrollTo(0, resume.offsetTop - bar.offsetHeight + Math.min(x, overflow()));
+    scrollTo(0, resume.offsetTop - bar.offsetHeight + Math.min(x, slack));
   });
 
   /* ---------- home, pause, wave, clock ---------- */
+  // Home starts the page over: same as a reload, minus the wait and the flash.
   $("#home").addEventListener("click", e => {
+    if (newTab(e)) return;
     e.preventDefault();
-    history.scrollRestoration = "manual"; // reload from the top
     history.replaceState(null, "", location.pathname);
-    scrollTo(0, 0);
-    location.reload();
+    lenis ? lenis.scrollTo(0, { immediate: true, force: true }) : scrollTo(0, 0);
+    if (calm) return;
+    setPaused(false);
+    for (const chars of running.keys()) chars.forEach(settle);
+    running.clear();
+    for (const t of titles) t.on = false;
+    for (const f of all) f.waves.length = 0;
+    fields.viewing.time = 0; eye = newEye();
+    Object.assign(market, { price: newMarket(), t: 0 });
+    intro = clock = 0; lastY = -1;
+    opening = true; root.classList.add("is-opening");
   });
   const button = $("#pause");
-  const setPaused = v => { paused = v; button.classList.toggle("is-paused", v); button.title = v ? "Play animation" : "Pause animation"; button.setAttribute("aria-label", button.title); };
+  const setPaused = v => { paused = v; stale = true; button.classList.toggle("is-paused", v); button.title = v ? "Play animation" : "Pause animation"; button.setAttribute("aria-label", button.title); };
   button.addEventListener("click", () => setPaused(!paused));
   const joined = [fields.hero, fields.about, fields.projects];
   for (const f of joined) f.canvas.addEventListener("click", e => { // the wave crosses from one section into the next
@@ -363,6 +405,7 @@
   tell();
 
   /* ---------- one loop for everything ---------- */
+  const tall = [[fields.about, about], [fields.projects, projects]];
   let last = performance.now(), clock = 0;
   const frame = now => {
     requestAnimationFrame(frame);
@@ -371,24 +414,28 @@
     lenis?.raf(now);
     if (intro < 1) { intro = Math.min(1, intro + dt / OPENING); heroSize(); }
     onScroll();
-    if (root.classList.contains("is-opening") && (intro * OPENING >= NAME_AT || heroP > 0.02)) root.classList.remove("is-opening"); // the name comes in, or at once if you scroll
+    if (opening && (intro * OPENING >= NAME_AT || heroP > 0.02)) { opening = false; root.classList.remove("is-opening"); } // the name comes in, or at once if you scroll
     glitch(now);
     if (!paused && fields.thesis.seen && (market.t += dt) > RUN) Object.assign(market, { price: newMarket(), t: 0 });
     if (!paused && fields.viewing.seen) animateEye(dt, (fields.viewing.time / 0.6) % CYCLE);
     if (!paused) clock = (clock + dt * 0.6) % 256;
     for (const f of joined) f.time = clock;
-    for (const f of [fields.about, fields.projects]) if (f.seen) { const y = f.canvas.getBoundingClientRect().top; f.span = [-y, innerHeight - y]; } // tall canvases paint only what shows
-    for (const f of all) f.seen ? f.draw(dt, paused) : (f.waves.length = 0);
+    for (const [f, section] of tall) { const y = page.get(section).top - scrollY; f.span = [-y - 1, innerHeight - y + 1]; } // tall canvases paint only what shows
+    const still = paused && intro === 1 && !stale; // nothing moves: paint only a wave, if there is one
+    for (const f of all) if (!f.seen) f.waves.length = 0; else if (!still || f.waves.length) f.draw(dt, paused);
+    stale = false;
   };
 
   setPaused(paused);
   const begin = () => {
+    clearTimeout(window.showName); // the frame loop takes over from the safety net in the page
     splitAll(); measure();
     addEventListener("resize", measure);
-    new ResizeObserver(() => { lastY = -1; }).observe(document.body);
+    new ResizeObserver(measure).observe(document.body);
     if (location.hash.length > 1) $(location.hash)?.scrollIntoView();
     last = performance.now();
     requestAnimationFrame(frame);
   };
+  document.fonts.load("700 20px Sora", SIGN); // the sign for the titles, ready before the first glitch
   Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]).then(begin);
 })();
