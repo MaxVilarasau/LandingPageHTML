@@ -1,14 +1,9 @@
-/* Colours: only two. Sections swap which one is the ground. */
-@property --bg { syntax: "<color>"; inherits: true; initial-value: #283237; }
-@property --fg { syntax: "<color>"; inherits: true; initial-value: #ffffff; }
-:root { --bg: #283237; --fg: #ffffff; --pad: clamp(16px, 2.6vw, 44px); --nav: 56px; transition: --bg .8s ease, --fg .8s ease; }
-:root[data-tone="light"] { --bg: #ffffff; --fg: #283237; }
+/* Colours: only two. A card swaps them when it needs to. */
+:root { --bg: #283237; --fg: #ffffff; --pad: clamp(16px, 2.6vw, 44px); --nav: 56px; }
 
-/* Sora for text. JetBrains Mono only for the signs inside the cells. */
+/* Sora for text. The crosses in the cells are drawn by js/field.js. */
 @font-face { font-family: Sora; src: url(../fonts/sora-latin.woff2) format("woff2"); font-weight: 100 800; font-display: swap; }
 @font-face { font-family: Sora; src: url(../fonts/sora-latin-ext.woff2) format("woff2"); font-weight: 100 800; font-display: swap; unicode-range: U+0100-02BA, U+1E00-1E9F, U+2020, U+20A0-20AB; }
-@font-face { font-family: "JetBrains Mono"; src: url(../fonts/jetbrains-mono-latin.woff2) format("woff2"); font-weight: 100 800; font-display: swap; }
-@font-face { font-family: "JetBrains Mono"; src: url(../fonts/jetbrains-mono-latin-ext.woff2) format("woff2"); font-weight: 100 800; font-display: swap; unicode-range: U+0100-02BA, U+1E00-1E9F, U+2020, U+20A0-20AB; }
 
 * { box-sizing: border-box; min-width: 0; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: var(--nav); }
@@ -51,14 +46,12 @@ canvas { display: block; width: 100%; }
 /* Name */
 .hero { height: 180vh; height: 180svh; }
 .hero__in { position: absolute; inset: auto 0 0; padding: var(--pad); display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; pointer-events: none; }
-.hero__in a { pointer-events: auto; }
 h1 { flex: 1 0 100%; font-size: min(16.2vw, 20.5vh, 19rem); letter-spacing: -.055em; }
 .hero .block { clip-path: inset(0); transition: clip-path .7s cubic-bezier(.7, 0, .2, 1); } /* the name comes in one line after another */
 .line--2 .block { transition-delay: .15s; }
 .line--3 .block { transition-delay: .3s; }
-.is-opening .hero .block { clip-path: inset(0 100% 0 0); }
+.is-opening .hero .block { clip-path: inset(0 100% 0 0); transition: none; }
 .line { display: block; width: fit-content; will-change: transform; }
-.line--2 { margin-left: 0; }
 .line--3 { margin-left: 1.1em; }
 .block { display: inline-block; padding: .06em .12em .1em .09em; background: var(--bg); white-space: nowrap; }
 .line + .line { margin-top: -.02em; }
@@ -147,6 +140,7 @@ footer { --bg: #ffffff; --fg: #283237; position: relative; padding: clamp(72px, 
   .panel--intro { padding-top: 64px; }
   .panel canvas { height: 260px; }
 }
+@media (min-width: 901px) { .about { padding-right: 10vw; } } /* a little towards the centre, with the field on both sides */
 @media (max-width: 640px) {
   .bar nav { flex: 1; justify-content: space-between; }
   .bar a { padding: 0 clamp(6px, 2.6vw, 14px); font-size: 14px; }
