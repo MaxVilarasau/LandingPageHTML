@@ -1,11 +1,11 @@
 /* Colours: only two. A card swaps them when it needs to. */
 :root { --bg: #283237; --fg: #ffffff; --pad: clamp(16px, 2.6vw, 44px); --nav: 56px; }
 
-/* Sora for text. The crosses in the cells are drawn by js/field.js. */
+/* Sora for text. The signs in the cells are drawn by js/field.js. */
 @font-face { font-family: Sora; src: url(../fonts/sora-latin.woff2) format("woff2"); font-weight: 100 800; font-display: swap; }
 @font-face { font-family: Sora; src: url(../fonts/sora-latin-ext.woff2) format("woff2"); font-weight: 100 800; font-display: swap; unicode-range: U+0100-02BA, U+1E00-1E9F, U+2020, U+20A0-20AB; }
-/* ☩ for the glitching titles: one glyph, no width of its own, so it sits centred in the place of any letter. */
-@font-face { font-family: Sora; src: url(data:font/woff2;base64,d09GMgABAAAAAAE4AAoAAAAAAowAAADwAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAANApIZwE2AiQDBgsGAAQgBVcHIBvxAUCuCmxjcmSP9LVOetxeWVxMITQ/0sTD8/fDc9+7y8BqkFFS6UajiBCf0Fibh/vdpYztrQG2BuuVEFZB7VdF9rrj73642PF05AucSuAcBbklGjfPAwwsveGoxUmSyy+vq8SbFslpHawlc4vsqv9TTUwBcEIXVAyXMJkmkGMwt9g0cnACQAGJwAjGAAmIEbuiS2d0AndFJ+uK+c7Z4hfuA4Fg4537fcu31/oJH3v/dLHh2U/ZRlVAsHLSSNePoMb0IoFiRIACAIC0JEBIBCjapCqyQ2jX1bWi19ABWLyX+r9dl87d2XHq3Ksbh55UAQAA) format("woff2"); font-weight: 100 800; unicode-range: U+2629; }
+/* The two signs for the glitching titles, drawn like the ones in the squares. They have no width of their own, so they sit centred in the place of any letter. */
+@font-face { font-family: Sora; src: url(data:font/woff2;base64,d09GMgABAAAAAAE8AAoAAAAAApQAAADzAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAANApQWAE2AiQDCAsIAAQgBVcHIBvkAWAuAtyG3hHFbh1zLue88en0WqQjUvH809Hv3Hnz95aNohFq20QzCTCmAAsLJP0DAtscoNncsZ93a6FCSqYjsnKL8IzlyaMsyg+ubZk2acIYsVpMmdDmlBbHbQyXHqFOtfrRFUU+8XWiH4DnlHE77ur9N4wCsH6AhsKFElzoBroujLs5MW7n/IkAKLBEwxEuAR0QWa3ek5QsRSlJyuwvl3eraVaDfaV2vT5AEL5Gx4H/a1V/8NseipOPa2+gNBBWdKZkOQLLcI5AWQloAADorgRER0Cz0pX0jVjbFdEcOT/5kodS/xNq1SZaqXYapDZKAAAAAA==) format("woff2"); font-weight: 100 800; unicode-range: U+2039-203A; }
 
 * { box-sizing: border-box; min-width: 0; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: var(--nav); }
