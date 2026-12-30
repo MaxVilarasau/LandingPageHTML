@@ -2,7 +2,7 @@
   const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
   const smooth = t => t * t * (3 - 2 * t);
-  const SIGN = "☩";
+  const SIGNS = ["‹", "›"];
   const root = document.documentElement;
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const flat = matchMedia("(max-width: 900px), (max-height: 660px)"); // must match style.css
@@ -217,11 +217,13 @@
     for (const [chars, run] of running) {
       const step = now >= run.next;
       if (step) run.next = now + 110;
+      const light = !!chars[0].closest(".is-light"); // the footer card, when it is white
       run.left = run.left.filter(({ s, end }) => {
         if (now >= end) { settle(s); return false; }
         if (!step) return true;
-        if (s.textContent !== SIGN) s.textContent = SIGN;
-        s.classList.toggle("inv", Math.random() < 0.5);
+        const inv = Math.random() < 0.5;
+        s.classList.toggle("inv", inv);
+        s.textContent = SIGNS[inv === light ? 1 : 0]; // as in the field: light squares point left, dark ones right
         return true;
       });
       if (!run.left.length) running.delete(chars);
@@ -509,6 +511,6 @@
     last = performance.now();
     requestAnimationFrame(frame);
   };
-  document.fonts.load("700 20px Sora", SIGN); // the sign for the titles, ready before the first glitch
+  document.fonts.load("700 20px Sora", SIGNS.join("")); // the sign for the titles, ready before the first glitch
   Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]).then(begin);
 })();

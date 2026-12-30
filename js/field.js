@@ -137,27 +137,28 @@ class Field {
       }
     }
     const [light, dark] = Field.colors;
-    this.paint(flipped[0], light, dark);
-    this.paint(flipped[1], dark, light);
+    this.paint(flipped[0], light, dark, -1);
+    this.paint(flipped[1], dark, light, 1);
   }
 
-  // Cells of one colouring, as x, y pairs. The sign is ☩, drawn as bars: it needs no font and keeps its proportions at any size.
-  paint(cells, ground, sign) {
+  // Cells of one colouring, as x, y pairs. Light cells carry <, dark ones >, so a cell that changes colour turns its sign around.
+  // Each sign is two slanted bars: it needs no font and keeps its proportions at any size. way: 1 points right, -1 left.
+  paint(cells, ground, sign, way) {
     if (!cells.length) return;
     const { ctx, size: s } = this;
     ctx.fillStyle = ground;
     for (let i = 0; i < cells.length; i += 2) ctx.fillRect(cells[i], cells[i + 1], s, s);
     ctx.fillStyle = sign;
-    const thick = s * 0.06, long = s * 0.52, end = s * 0.26, a = s * 0.24, b = s * 0.76 - thick, m = (s - thick) / 2, n = (s - end) / 2;
-    for (let i = 0; i < cells.length; i += 2) {
-      const x = cells[i], y = cells[i + 1];
-      ctx.fillRect(x + m, y + a, thick, long);
-      ctx.fillRect(x + a, y + m, long, thick);
-      ctx.fillRect(x + n, y + a, end, thick);
-      ctx.fillRect(x + n, y + b, end, thick);
-      ctx.fillRect(x + a, y + n, thick, end);
-      ctx.fillRect(x + b, y + n, thick, end);
+    const long = s * 0.38, thick = s * 0.08, rise = s * 0.18, inset = (s - long) / 2;
+    for (const slant of [rise / long, -rise / long]) {
+      ctx.setTransform(1, slant, 0, 1, 0, 0); // everything leans, so a plain bar comes out slanted
+      const start = (s - thick) / 2 - (way > 0 ? slant * long : 0); // height of its left end in the cell
+      for (let i = 0; i < cells.length; i += 2) {
+        const x = cells[i] + inset;
+        ctx.fillRect(x, cells[i + 1] + start - slant * x, long, thick);
+      }
     }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 }
 Field.prototype.noise = Field.noise;
