@@ -13,7 +13,7 @@
   const heroCell = () => (innerWidth < 600 ? 22 : innerWidth < 1400 ? 28 : 32);
   // Home ends close up, About starts there and zooms out on the way down, and Projects stays small: one field across the three, with one clock.
   const ZOOM = 4.2, closeUp = () => heroCell() * ZOOM;
-  const closest = () => Math.max(innerWidth, innerHeight) * 0.65; // where the opening starts: one cross fills the screen
+  const closest = () => Math.max(innerWidth, innerHeight) * 0.65; // where the opening starts: one sign fills the screen
 
   // Thesis: a price surfaces from the noise, climbs from left to right, blinks three times once complete, and sinks back. Every run is a new random market.
   const STEPS = 60, WAIT = 0.6, DRAW = 5.5, REST = 0.4, BLINKS = 3, FLASH = 0.5, RUN = WAIT + DRAW + REST + BLINKS * FLASH + 0.8; // the noise starts to rise under the last blink, so it follows at once
@@ -155,7 +155,7 @@
   };
 
   const setup = {
-    hero: { cell: calm ? heroCell() : closest(), blob: 5.5, speed: 0, veil: calm ? null : () => 1 }, // opens with every square white
+    hero: { cell: calm ? heroCell() : closest(), blob: 5.5, speed: 0, veil: calm ? null : () => 1, blank: calm ? null : () => true }, // opens all white, with no signs
     about: { cell: closeUp(), blob: 5.5 / ZOOM, speed: 0 },
     projects: { cell: heroCell(), blob: 5.5, speed: 0 },
     foot: { cell: heroCell(), blob: 3.6, time: 20, sample: (f, x, y) => { // a light row on top keeps it apart from the CV
@@ -348,7 +348,8 @@
   };
   // A grid sits on whole pixels, so its centre can miss the middle of the canvas by up to half a pixel, a different half for each cell size.
   const miss = (length, size) => { const edge = length / 2 - size * (Math.ceil(length / size / 2) + 0.5); return Math.round(edge) - edge; };
-  // Before the dark squares spread, a few switch on by themselves, like lights warming up: first two near the centre, then more and more.
+  // The opening starts on plain white. The signs of the light squares come on one by one, the centre one first, all of them by the time the name does.
+  // Among them, before the dark squares spread, a few dark ones switch on, like lights warming up: first two near the centre, then more and more.
   // Each one blinks (2.5 times a second at most, faster flashing can trigger seizures) and then stays on if the field is dark there.
   let spin = 0, warm = 0; // spin makes every opening different, warm is how many seconds it has run
   const ignite = () => { spin = (Math.random() * 2 ** 31) | 0; warm = 0; };
@@ -360,10 +361,16 @@
   };
   const lit = (x, y, n, t) => {
     const side = spin & 1 ? 1 : -1;
-    const at = x === side && y === 0 ? 0.4 : x === -side && y === 0 ? 0.75 : chance(x, y, 1) < 0.4 ? 0.6 + 3 * chance(x, y, 2) ** 0.65 : Infinity;
+    const at = x === side && y === 0 ? 0.75 : x === -side && y === 0 ? 1.1 : chance(x, y, 1) < 0.4 ? 0.9 + 2.7 * chance(x, y, 2) ** 0.65 : Infinity;
     if (t < at) return false;
     const beat = Math.floor((t - at) / 0.2), blinks = chance(x, y, 3) < 0.5 ? 2 : 3; // on, off, on, off...
     return beat < blinks * 2 ? beat % 2 === 0 : n > 0;
+  };
+  const bare = (x, y) => { // a light square that has no sign yet, or is blinking
+    const at = !x && !y ? 0.25 : 0.45 + 2 * chance(x, y, 4) ** 0.7;
+    if (warm < at) return true;
+    const beat = Math.floor((warm - at) / 0.2), blinks = chance(x, y, 5) < 0.5 ? 1 : 2;
+    return beat < blinks * 2 && beat % 2 === 1;
   };
   const heroSize = () => {
     const f = fields.hero, { dpr } = f, { width, height, style } = f.canvas, gliding = intro < 1 && heroP < 1;
@@ -373,6 +380,7 @@
     f.blob = 5.5 / (1 + heroP * (ZOOM - 1)); // the opening pulls back from the picture. Scrolling keeps the noise in place while cells grow, so it gets coarser
     const w = width / dpr / 2, h = height / dpr / 2, spread = clamp((intro * OPENING - SPREAD[0]) / (SPREAD[1] - SPREAD[0]));
     f.veil = spread < 1 && heroP < 1 ? (px, py, x, y, n) => (lit(x, y, n, warm) ? -1 : Math.max(0, Math.hypot(px - w, py - h) / Math.hypot(w, h) + 0.35 - spread * 1.6) * 3 * (1 - heroP)) : null; // then they spread from the centre
+    f.blank = warm < 3.3 && !heroP ? bare : null;
     // Cells are whole pixels. While the opening zoom runs, the canvas is stretched by what is missing (3% at most) and nudged so the
     // centre stays put, so it glides instead of stepping.
     if (gliding) {

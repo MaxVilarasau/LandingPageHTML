@@ -57,6 +57,7 @@ class Field {
       speed: 0.6,   // noise steps per second
       depth: 40,    // where in the noise the centre sits, from top to bottom
       veil: null,   // (px, py, x, y, noise) => how high the noise must be there to turn a cell dark. 0 is the normal field, 1 keeps it light
+      blank: null,  // (x, y) => true while a light cell has no sign yet
       span: null,   // [from, to] px of the canvas to paint, when most of it is off screen
       middle: null, // px from the top to the centre cell, when it isn't the middle of the canvas
       sample: null, // (field, x, y) => number, to replace the noise. x and y in cells from the centre
@@ -113,7 +114,7 @@ class Field {
     for (const w of this.waves) {
       if (Math.abs(Math.hypot(px - w.x, py - w.y) - w.age * 900) < this.px * 1.4) on = !on;
     }
-    return on ? 1 : 0;
+    return on ? 1 : this.blank?.(x, y) ? 2 : 0;
   }
 
   wave(x, y) {
@@ -125,7 +126,7 @@ class Field {
   draw(seconds, frozen) {
     if (!frozen) this.time = (this.time + seconds * this.speed) % 256;
     if (this.waves.length) this.waves = this.waves.filter(w => (w.age += seconds) < 2.4);
-    const { cols, rows, size, left, top, shown, span, dpr } = this, flipped = [[], []];
+    const { cols, rows, size, left, top, shown, span, dpr } = this, flipped = [[], [], []]; // light, dark, light without a sign
     const from = span ? Math.max(0, Math.floor((span[0] * dpr - top) / size)) : 0;
     const to = span ? Math.min(rows - 1, Math.floor((span[1] * dpr - top) / size)) : rows - 1;
     for (let row = from, i = from * cols; row <= to; row++) {
@@ -139,6 +140,7 @@ class Field {
     const [light, dark] = Field.colors;
     this.paint(flipped[0], light, dark, -1);
     this.paint(flipped[1], dark, light, 1);
+    this.paint(flipped[2], light);
   }
 
   // Cells of one colouring, as x, y pairs. Light cells carry <, dark ones >, so a cell that changes colour turns its sign around.
@@ -148,6 +150,7 @@ class Field {
     const { ctx, size: s } = this;
     ctx.fillStyle = ground;
     for (let i = 0; i < cells.length; i += 2) ctx.fillRect(cells[i], cells[i + 1], s, s);
+    if (!sign) return;
     ctx.fillStyle = sign;
     const long = s * 0.38, thick = s * 0.08, rise = s * 0.18, inset = (s - long) / 2;
     for (const slant of [rise / long, -rise / long]) {
