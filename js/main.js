@@ -348,9 +348,8 @@
   };
   // A grid sits on whole pixels, so its centre can miss the middle of the canvas by up to half a pixel, a different half for each cell size.
   const miss = (length, size) => { const edge = length / 2 - size * (Math.ceil(length / size / 2) + 0.5); return Math.round(edge) - edge; };
-  // The opening starts on plain white. The signs of the light squares come on one by one, the centre one first, all of them by the time the name does.
-  // Among them, before the dark squares spread, a few dark ones switch on, like lights warming up: first two near the centre, then more and more.
-  // Each one blinks (2.5 times a second at most, faster flashing can trigger seizures) and then stays on if the field is dark there.
+  // The opening starts on plain white and holds it for a moment. Then the squares wake up in random places, different every time: the light ones
+  // get their sign, some turn dark. Each blinks at its own slow pace (2 times a second at most, faster flashing can trigger seizures) before it stays.
   let spin = 0, warm = 0; // spin makes every opening different, warm is how many seconds it has run
   const ignite = () => { spin = (Math.random() * 2 ** 31) | 0; warm = 0; };
   ignite();
@@ -359,17 +358,19 @@
     h = Math.imul(h ^ (h >>> 13), 1103515245);
     return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32;
   };
-  const lit = (x, y, n, t) => {
-    const side = spin & 1 ? 1 : -1;
-    const at = x === side && y === 0 ? 0.75 : x === -side && y === 0 ? 1.1 : chance(x, y, 1) < 0.4 ? 0.9 + 2.7 * chance(x, y, 2) ** 0.65 : Infinity;
-    if (t < at) return false;
-    const beat = Math.floor((t - at) / 0.2), blinks = chance(x, y, 3) < 0.5 ? 2 : 3; // on, off, on, off...
+  const near = (x, y) => Math.abs(x) + Math.abs(y) < 2; // the few squares that show while the picture is closest
+  const pace = (x, y) => 0.26 + 0.16 * chance(x, y, 6); // seconds a blink stays on, and then off
+  const lit = (x, y, n) => { // a square that turned dark by itself
+    const at = near(x, y) ? (chance(x, y, 1) < 0.5 ? 1.2 + 1.2 * chance(x, y, 2) : Infinity) : chance(x, y, 1) < 0.4 ? 1.3 + 3.2 * chance(x, y, 2) ** 0.65 : Infinity;
+    if (warm < at) return false;
+    const beat = Math.floor((warm - at) / pace(x, y)), blinks = chance(x, y, 3) < 0.5 ? 2 : 3; // on, off, on, off...
     return beat < blinks * 2 ? beat % 2 === 0 : n > 0;
   };
   const bare = (x, y) => { // a light square that has no sign yet, or is blinking
-    const at = !x && !y ? 0.25 : 0.45 + 2 * chance(x, y, 4) ** 0.7;
+    const k = Math.floor(chance(0, 0, 7) * 3) - 1, first = innerWidth > innerHeight ? x === k && !y : y === k && !x; // the one that starts: the centre or one next to it
+    const at = first ? 0.7 + 0.3 * Math.abs(k) : near(x, y) ? 1.1 + chance(x, y, 4) : 0.9 + 1.9 * chance(x, y, 4) ** 0.7;
     if (warm < at) return true;
-    const beat = Math.floor((warm - at) / 0.2), blinks = chance(x, y, 5) < 0.5 ? 1 : 2;
+    const beat = Math.floor((warm - at) / pace(x, y)), blinks = chance(x, y, 5) < 0.5 ? 1 : 2;
     return beat < blinks * 2 && beat % 2 === 1;
   };
   const heroSize = () => {
@@ -379,8 +380,8 @@
     const cell = from * (to / from) ** k * (1 + heroP * (ZOOM - 1));
     f.blob = 5.5 / (1 + heroP * (ZOOM - 1)); // the opening pulls back from the picture. Scrolling keeps the noise in place while cells grow, so it gets coarser
     const w = width / dpr / 2, h = height / dpr / 2, spread = clamp((intro * OPENING - SPREAD[0]) / (SPREAD[1] - SPREAD[0]));
-    f.veil = spread < 1 && heroP < 1 ? (px, py, x, y, n) => (lit(x, y, n, warm) ? -1 : Math.max(0, Math.hypot(px - w, py - h) / Math.hypot(w, h) + 0.35 - spread * 1.6) * 3 * (1 - heroP)) : null; // then they spread from the centre
-    f.blank = warm < 3.3 && !heroP ? bare : null;
+    f.veil = spread < 1 && heroP < 1 ? (px, py, x, y, n) => (lit(x, y, n) ? -1 : Math.max(0, Math.hypot(px - w, py - h) / Math.hypot(w, h) + 0.35 - spread * 1.6) * 3 * (1 - heroP)) : null; // then they spread from the centre
+    f.blank = warm < 4.6 && !heroP ? bare : null;
     // Cells are whole pixels. While the opening zoom runs, the canvas is stretched by what is missing (3% at most) and nudged so the
     // centre stays put, so it glides instead of stepping.
     if (gliding) {
@@ -489,8 +490,8 @@
     last = now;
     lenis?.raf(now);
     if (intro < 1) {
-      warm += dt; // the opening runs at half speed while the first squares blink, then picks up: 6.2 seconds in all
-      intro = Math.min(1, intro + (dt * (0.5 + 0.5 * smooth(clamp((warm - 1.6) / 1.6)))) / OPENING);
+      warm += dt; // the opening runs slowly while the first squares blink, then picks up: 7.2 seconds in all, the name at 4.2
+      intro = Math.min(1, intro + (dt * (0.35 + 0.65 * smooth(clamp((warm - 2.4) / 1.8)))) / OPENING);
       heroSize();
     }
     onScroll();
