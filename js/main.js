@@ -2,7 +2,7 @@
   const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
   const smooth = t => t * t * (3 - 2 * t);
-  const SIGN = "†";
+  const SIGN = "☩";
   const root = document.documentElement;
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const flat = matchMedia("(max-width: 900px), (max-height: 660px)"); // must match style.css
@@ -454,18 +454,6 @@
   const button = $("#pause");
   const setPaused = v => { paused = v; stale = true; button.classList.toggle("is-paused", v); button.title = v ? "Play animation" : "Pause animation"; button.setAttribute("aria-label", button.title); };
   button.addEventListener("click", () => setPaused(!paused));
-  // A project without a site yet: its button says so for a moment
-  $$("[data-soon]").forEach(btn => {
-    const label = btn.textContent;
-    let back;
-    btn.addEventListener("click", () => {
-      btn.style.minWidth = btn.offsetWidth + "px";
-      btn.textContent = "Coming soon";
-      clearTimeout(back);
-      back = setTimeout(() => (btn.textContent = label), 2000);
-    });
-  });
-
   const joined = [fields.hero, fields.about, fields.projects];
   for (const f of joined) f.canvas.addEventListener("click", e => { // the wave crosses from one section into the next
     for (const g of joined) if (g.seen) { const r = g.canvas.getBoundingClientRect(); g.wave(e.clientX - r.left, e.clientY - r.top); }

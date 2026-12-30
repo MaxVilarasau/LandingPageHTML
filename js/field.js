@@ -141,17 +141,22 @@ class Field {
     this.paint(flipped[1], dark, light);
   }
 
-  // Cells of one colouring, as x, y pairs. The sign is the † of JetBrains Mono, which is two bars. Drawn as shapes, it needs no font
-  // and keeps its proportions at any size.
+  // Cells of one colouring, as x, y pairs. The sign is ☩, drawn as bars: it needs no font and keeps its proportions at any size.
   paint(cells, ground, sign) {
     if (!cells.length) return;
     const { ctx, size: s } = this;
     ctx.fillStyle = ground;
     for (let i = 0; i < cells.length; i += 2) ctx.fillRect(cells[i], cells[i + 1], s, s);
     ctx.fillStyle = sign;
+    const thick = s * 0.06, long = s * 0.52, end = s * 0.26, a = s * 0.24, b = s * 0.76 - thick, m = (s - thick) / 2, n = (s - end) / 2;
     for (let i = 0; i < cells.length; i += 2) {
-      ctx.fillRect(cells[i] + s * 0.4676, cells[i + 1] + s * 0.1956, s * 0.0648, s * 0.5642);
-      ctx.fillRect(cells[i] + s * 0.3662, cells[i + 1] + s * 0.33, s * 0.2676, s * 0.0588);
+      const x = cells[i], y = cells[i + 1];
+      ctx.fillRect(x + m, y + a, thick, long);
+      ctx.fillRect(x + a, y + m, long, thick);
+      ctx.fillRect(x + n, y + a, end, thick);
+      ctx.fillRect(x + n, y + b, end, thick);
+      ctx.fillRect(x + a, y + n, thick, end);
+      ctx.fillRect(x + b, y + n, thick, end);
     }
   }
 }
